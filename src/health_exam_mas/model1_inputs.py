@@ -4,6 +4,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from math import fsum, isclose, isfinite
 from random import Random
+from types import MappingProxyType
 
 from .model1_config import Model1Config
 
@@ -17,6 +18,18 @@ class ArrivalInput:
     patient_rank: int
     package_name: str
     sex: str
+
+
+@dataclass(frozen=True)
+class DayInputs:
+    """Reusable arrivals and service durations for one simulation day."""
+
+    arrivals: tuple[ArrivalInput, ...]
+    service_minutes: Mapping[tuple[str, str], float]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "arrivals", tuple(self.arrivals))
+        object.__setattr__(self, "service_minutes", MappingProxyType(dict(self.service_minutes)))
 
 
 def generate_arrival_times(config: Model1Config, rng: Random) -> list[float]:
@@ -134,3 +147,17 @@ def generate_service_durations(
             raise RuntimeError(f"Invalid sampled service duration for {visit!r}: {minutes!r}")
         durations[visit] = minutes
     return durations
+
+
+def generate_day_inputs(config: Model1Config, seed: int) -> DayInputs:
+    """Generate a day using separate, reproducibly seeded random streams."""
+    arrivals = generate_patient_arrivals(
+        config,
+        arrival_rng=Random(f"model1/arrival/{seed}"),
+        package_rng=Random(f"model1/package/{seed}"),
+        sex_rng=Random(f"model1/sex/{seed}"),
+    )
+    service_minutes = generate_service_durations(
+        config, arrivals, Random(f"model1/service/{seed}")
+    )
+    return DayInputs(arrivals=arrivals, service_minutes=service_minutes)
