@@ -1,9 +1,22 @@
 """Generate exogenous inputs for a Model 1 run."""
 
-from math import isfinite
+from collections.abc import Mapping
+from dataclasses import dataclass
+from math import fsum, isclose, isfinite
 from random import Random
 
 from .model1_config import Model1Config
+
+
+@dataclass(frozen=True)
+class ArrivalInput:
+    """A planned arrival that can be reused in a fresh simulation."""
+
+    patient_id: str
+    at: float
+    patient_rank: int
+    package_name: str
+    sex: str
 
 
 def generate_arrival_times(config: Model1Config, rng: Random) -> list[float]:
@@ -26,3 +39,46 @@ def generate_arrival_times(config: Model1Config, rng: Random) -> list[float]:
         arrivals.append(next_time)
         time = next_time
     return arrivals
+
+
+def _categorical_weights(
+    probabilities: Mapping[str, float], label: str
+) -> tuple[tuple[str, ...], tuple[float, ...]]:
+    # Keep seeded draws stable across equivalent mappings.
+    labels = tuple(sorted(probabilities))
+    weights = tuple(probabilities[name] for name in labels)
+    if any(not isfinite(weight) or not 0.0 <= weight <= 1.0 for weight in weights):
+        raise ValueError(f"{label} probabilities must be finite and in [0, 1]")
+    if not isclose(fsum(weights), 1.0, rel_tol=0.0, abs_tol=1e-12):
+        raise ValueError(f"{label} probabilities must sum to one")
+    return labels, weights
+
+
+def generate_patient_arrivals(
+    config: Model1Config,
+    *,
+    arrival_rng: Random,
+    package_rng: Random,
+    sex_rng: Random,
+) -> tuple[ArrivalInput, ...]:
+    """Register patients in arrival order using separately seeded streams."""
+    if len({id(arrival_rng), id(package_rng), id(sex_rng)}) != 3:
+        raise ValueError("Arrival, package and sex require separate random generators")
+    if config.package_probabilities.keys() != config.packages.keys():
+        raise ValueError("Package probabilities must match the configured packages")
+
+    package_names, package_weights = _categorical_weights(
+        config.package_probabilities, "Package"
+    )
+    sex_labels, sex_weights = _categorical_weights(config.sex_probabilities, "Sex")
+    times = generate_arrival_times(config, arrival_rng)
+    packages = package_rng.choices(package_names, weights=package_weights, k=len(times))
+    sexes = sex_rng.choices(sex_labels, weights=sex_weights, k=len(times))
+
+    records = zip(times, packages, sexes, strict=True)
+    return tuple(
+        ArrivalInput(
+            patient_id=f"p{rank}", at=at, patient_rank=rank, package_name=package, sex=sex
+        )
+        for rank, (at, package, sex) in enumerate(records, start=1)
+    )
