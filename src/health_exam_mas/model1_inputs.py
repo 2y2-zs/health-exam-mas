@@ -1,6 +1,6 @@
 """Generate exogenous inputs for a Model 1 run."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from math import fsum, isclose, isfinite
 from random import Random
@@ -82,3 +82,55 @@ def generate_patient_arrivals(
         )
         for rank, (at, package, sex) in enumerate(records, start=1)
     )
+
+
+def generate_service_durations(
+    config: Model1Config,
+    arrivals: Iterable[ArrivalInput],
+    rng: Random,
+) -> dict[tuple[str, str], float]:
+    """Sample one Gamma service need per required patient-station visit, in minutes."""
+    cv = config.service_cv
+    if not isfinite(cv) or cv <= 0.0:
+        raise ValueError("Service CV must be finite and positive")
+    inverse_cv = 1.0 / cv
+    shape = inverse_cv * inverse_cv
+    # Random.gammavariate uses twice the shape internally.
+    if shape <= 0.0 or not isfinite(2.0 * shape):
+        raise ValueError("Service CV yields an invalid Gamma shape")
+
+    # Validate all visit inputs before consuming any service draws.
+    scales: dict[tuple[str, str], float] = {}
+    seen_ids: set[str] = set()
+    ordered = sorted(arrivals, key=lambda patient: (patient.patient_rank, patient.patient_id))
+    for patient in ordered:
+        if patient.patient_id in seen_ids:
+            raise ValueError(f"Duplicate patient ID: {patient.patient_id!r}")
+        seen_ids.add(patient.patient_id)
+        if patient.package_name not in config.packages:
+            raise ValueError(f"Unknown package: {patient.package_name!r}")
+
+        package = config.packages[patient.package_name]
+        for station_id in sorted(package.required_tests):
+            if station_id not in config.station_capacities:
+                raise ValueError(f"Unconfigured station: {station_id!r}")
+            try:
+                mean = config.service_mean_minutes(station_id, patient.sex)
+            except KeyError as exc:
+                raise ValueError(
+                    f"Missing service mean for {station_id!r} and sex {patient.sex!r}"
+                ) from exc
+            if not isfinite(mean) or mean <= 0.0:
+                raise ValueError(f"Service mean for {station_id!r} must be finite and positive")
+            scale = mean / shape
+            if not isfinite(scale) or scale <= 0.0:
+                raise ValueError(f"Service mean for {station_id!r} yields an invalid Gamma scale")
+            scales[patient.patient_id, station_id] = scale
+
+    durations: dict[tuple[str, str], float] = {}
+    for visit, scale in scales.items():
+        minutes = rng.gammavariate(shape, scale)
+        if not isfinite(minutes) or minutes <= 0.0:
+            raise RuntimeError(f"Invalid sampled service duration for {visit!r}: {minutes!r}")
+        durations[visit] = minutes
+    return durations
