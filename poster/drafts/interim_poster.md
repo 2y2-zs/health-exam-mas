@@ -2,7 +2,7 @@
 
 ## Abstract
 
-In a six-station health examination centre, each patient joins several queues during one visit. We simulated 90 days under first-come, first-served (FCFS) scheduling. As arrivals increased from 35 to 45 patients/hour, mean total waiting rose from 5.62 to 39.05 minutes, and ECG utilisation reached 98.30%. These results establish the baseline for RQ2. Comparisons with other queue rules have yet to begin.
+This project develops a multi-agent discrete-event simulation of a six-station health examination centre using Python and SimPy. Across 90 simulated days under first-come, first-served (FCFS) scheduling, mean total patient waiting increased from 5.62 to 39.05 minutes as the arrival rate rose from 35 to 45 patients/hour. ECG utilisation reached 98.30% under high demand. These results establish a reproducible baseline for subsequent comparisons of queue scheduling policies.
 
 ## Introduction
 
@@ -20,7 +20,7 @@ At each examination, two decisions affect waiting. Routing determines which stat
 
 **Scenario assumptions.** Patients follow a fixed route through the exams in their package. The assumed shares are 40% for P1, 35% for P2 and 25% for P3 (Figure 1). Arrivals follow a homogeneous Poisson process, with a baseline rate of 35 patients/hour. Service times follow Gamma distributions with a coefficient of variation of 0.2. Travel takes one minute between stations. These choices await calibration against daily-centre data.
 
-**Implementation.** Patient agents track required and completed exams. Stations own their queues and servers. The coordinator orders events that share a timestamp. Munavalli et al. used matched inputs in outpatient simulations [4]. Here, separate random streams fix arrivals, packages, sex and service times so each policy can face the same day.
+**Implementation.** The framework integrates Multi-Agent Systems (MAS) and Discrete-Event Simulation (DES) using Python and SimPy. Patient agents track required and completed examinations, while station agents manage queues and servers. A coordinator ensures consistent event ordering. Inspired by matched-input simulation experiments [4], separate random streams fix arrivals, packages, sex and service durations for future policy comparisons.
 
 ## Performance Verification
 
@@ -40,10 +40,10 @@ In the simulated high-demand scenario, an average of 58.27 patients remained at 
 
 ## References
 
-[1] Lin, Ling, and Yeung, “Resource Allocation and Outpatient Appointment Scheduling Using Simulation Optimization,” 2017. [doi:10.1155/2017/9034737](https://doi.org/10.1155/2017/9034737).
+[1] C. K. Y. Lin, T. W. C. Ling, and W. K. Yeung, “Resource allocation and outpatient appointment scheduling using simulation optimization,” *Journal of Healthcare Engineering*, vol. 2017, no. 1, 2017, Art. no. 9034737, doi: [10.1155/2017/9034737](https://doi.org/10.1155/2017/9034737).
 
-[2] Chen et al., “Frontiers in Operations: Waiting Experience in Open-Shop Service Networks: Improvements via Flow Analytics and Automation,” 2024. [doi:10.1287/msom.2022.0590](https://doi.org/10.1287/msom.2022.0590).
+[2] M. Chen, O. Baron, A. Mandelbaum, J. Wang, G. B. Yom-Tov, and N. Arber, “Frontiers in operations: Waiting experience in open-shop service networks: Improvements via flow analytics and automation,” *Manufacturing & Service Operations Management*, vol. 26, no. 4, pp. 1211–1228, 2024, doi: [10.1287/msom.2022.0590](https://doi.org/10.1287/msom.2022.0590).
 
-[3] Lv et al., “Optimization of Batch Centralized Health Examination Scheduling Considering Inter-Item Transition Time and Sex Differences: An Empirical Optimization Study,” 2026. [doi:10.1002/hsr2.72912](https://doi.org/10.1002/hsr2.72912).
+[3] M. Lv, X. Zhao, F. Sun, Y. Kong, and X. Wang, “Optimization of batch centralized health examination scheduling considering inter-item transition time and sex differences: An empirical optimization study,” *Health Science Reports*, vol. 9, no. 8, 2026, Art. no. e72912, doi: [10.1002/hsr2.72912](https://doi.org/10.1002/hsr2.72912).
 
-[4] Munavalli et al., “An intelligent real-time scheduler for out-patient clinics: A multi-agent system model,” 2020. [doi:10.1177/1460458220905380](https://doi.org/10.1177/1460458220905380).
+[4] J. R. Munavalli, S. V. Rao, A. Srinivasan, and G. G. van Merode, “An intelligent real-time scheduler for out-patient clinics: A multi-agent system model,” *Health Informatics Journal*, vol. 26, no. 4, pp. 2383–2406, 2020, doi: [10.1177/1460458220905380](https://doi.org/10.1177/1460458220905380).
