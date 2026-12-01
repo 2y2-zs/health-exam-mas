@@ -1,6 +1,6 @@
 # Gantt chart
 
-S1, winter holiday and Semester 2 work windows. Official submission times and Handbook references are in the research context. [Official schedule](../docs/RESEARCH_CONTEXT.md#schedule)
+S1, winter holiday and Semester 2 work windows. Official submission times and Handbook references are in the project progress record. [Official schedule](../PROJECT_PROGRESS.md)
 
 ```mermaid
 gantt

@@ -10,6 +10,6 @@ AI-assisted visual drafts created 2026-11-24, based on Model 0 specification and
 - `06_verification_timeline.png`: T01 theoretical expectation (A 0–4, travel 4–5, B 5–8; wait 0), not a new execution result.
 - `01_mas_architecture_earlier_draft.png`: earlier conceptual draft, not preferred for final poster.
 
-References: `../../docs/MODEL_SPEC.md`, `../../docs/VERIFICATION_PLAN.md`, `../../docs/LITERATURE_LIBRARY.md`, `../../PROJECT_PROGRESS.md`.
+References: `../../docs/MODEL_SPEC.md`, `../../docs/VERIFICATION.md`, `../../docs/RESEARCH.md`, `../../PROJECT_PROGRESS.md`.
 
 These raster drafts are not editable SVGs. No Gate 1 completion, new research results, or real hospital layout is claimed.

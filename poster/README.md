@@ -1,6 +1,6 @@
 # Interim Poster
 
-The poster and video are due **2026-12-16 at 12:00** and count for 20% of the module mark. [Official schedule](../docs/RESEARCH_CONTEXT.md#schedule) · [Gantt chart](gantt.md)
+The poster and video are due **2026-12-16 at 12:00** and count for 20% of the module mark. [Official schedule](../PROJECT_PROGRESS.md) · [Gantt chart](gantt.md)
 
 ## Course materials
 
