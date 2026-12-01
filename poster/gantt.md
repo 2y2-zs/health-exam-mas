@@ -1,6 +1,6 @@
 # Gantt chart
 
-S1, winter holiday and Semester 2 work windows. Official submission times and Handbook references are in the project progress record. [Official schedule](../PROJECT_PROGRESS.md)
+Status as of 2026-12-01. Completed milestones reflect the student acceptance report and the recorded development checks. Future work windows are planning targets. [Official schedule](../PROJECT_PROGRESS.md)
 
 ```mermaid
 gantt
@@ -12,21 +12,24 @@ gantt
     section S1 progress and submission
     Model 0 design and research scope revision :done, design, 2026-11-05, 2026-11-11
     Model 0 prototype and tests committed :done, milestone, checkpoint, 2026-11-20, 0d
+    Model 0 student independent acceptance :done, milestone, m0_gate, 2026-11-30, 0d
+    Model 1 six-station FCFS runner implemented :done, milestone, m1_runner, 2026-12-01, 0d
+    Initial integration checks and six stochastic runs recorded :done, milestone, m1_checks, 2026-12-01, 0d
     Prepare evidence, poster and five-minute video :poster, 2026-11-20, 2026-12-16
     Interim Poster official deadline :crit, milestone, interim, 2026-12-16, 0d
 
     section Winter holiday targets
-    Confirm Model 1 data source and scope :data_plan, 2026-11-20, 2027-01-01
-    Model 0 formal entry and verification :m0, 2026-12-17, 2027-01-01
-    Model 1 FCFS baseline and checks :m1, after m0 data_plan, 17d
+    Complete remaining Model 1 invariant checks :invariants, 2026-12-17, 2026-12-31
+    Analyse the FCFS baseline :baseline, 2027-01-01, 2027-01-17
     Write introduction, literature review and methods :methods, 2026-12-17, 2027-01-18
-    Run and interpret initial RQ2 comparisons :rq2, after m1, 8d
-    Assemble complete Dissertation draft :assemble, after rq2 methods, 6d
-    Review draft, figures and citations :review, after assemble, 4d
+    Compare selected RQ2 policies on matched days :rq2, 2027-01-18, 2027-01-25
+    Assemble complete Dissertation draft :assemble, 2027-01-26, 2027-01-31
+    Review draft, figures and citations :review, 2027-02-01, 2027-02-05
     Send draft to supervisor :milestone, draft, 2027-02-05, 0d
 
     section Semester 2
     Supervisor feedback and targeted follow-up :followup, 2027-02-22, 2027-03-22
+    Run sensitivity analysis and interpret policy comparisons :sensitivity, 2027-02-22, 2027-03-22
     Prepare Oral Project Demonstration :demo_prep, after followup, 14d
     Oral Project Demonstration official deadline :crit, milestone, demo, 2027-04-05, 0d
     Revise Dissertation and check evidence :revision, 2027-04-06, 2027-05-09
@@ -37,9 +40,12 @@ gantt
 
 | Date | Milestone |
 | --- | --- |
-| 2026-12-31 | Target for Model 0 verification and agreement on Model 1 data or the scope of a literature-based scenario. |
+| **2026-12-16 12:00** | Official Interim Poster and video submission deadline. |
+| 2026-12-31 | Internal target for the remaining Model 1 invariant checks. |
 | 2027-01-25 | Target for first RQ2 results, after checking the Model 1 baseline and agreeing the comparison policy and experiment design. |
 | 2027-01-31 | Target for a complete Dissertation draft with traceable results, sources and clearly stated limitations. |
 | **2027-02-05** | Internal target to send the draft to the supervisor before Lunar New Year. |
+| **2027-04-05 23:59** | Official Oral Project Demonstration deadline. |
+| **2027-05-09 23:59** | Official Dissertation deadline. |
 
 If data access or verification delays the comparison, record the scope change and base the draft on the available evidence. [Project progress](../PROJECT_PROGRESS.md)
