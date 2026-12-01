@@ -15,7 +15,7 @@ def estimates(frame):
     return frame["mean"], np.vstack((frame["mean"] - frame.ci95_low, frame.ci95_high - frame["mean"]))
 
 
-def congestion(summary):
+def congestion(summary, *, png=False):
     fig, axes = plt.subplots(1, 3, figsize=(19.5, 8.4))
     fig.subplots_adjust(left=.066, right=.975, bottom=.20, top=.67, wspace=.40)
     heading(fig, "Waiting and unfinished work rise with demand",
@@ -36,10 +36,10 @@ def congestion(summary):
         ax.grid(axis="y", color=GRID)
         ax.spines[["top", "right"]].set_visible(False)
     axes[0].legend(loc="upper left", frameon=False, handlelength=1, fontsize=24)
-    save(fig, "fcfs_congestion")
+    save(fig, "fcfs_congestion", png=png)
 
 
-def utilisation(summary):
+def utilisation(summary, *, png=False):
     fig = plt.figure(figsize=(16.5, 8.6))
     heading(fig, "ECG has the highest utilisation at all three demand levels",
             "FCFS scenario  ·  Occupied server-minutes during minutes 0–480  ·  95% confidence intervals")
@@ -58,14 +58,15 @@ def utilisation(summary):
     ax.spines[["top", "right", "left"]].set_visible(False)
     ax.legend(loc="lower center", bbox_to_anchor=(.46, 1.01), ncol=3,
               frameon=False, handlelength=1.2, columnspacing=1.4)
-    save(fig, "fcfs_station_utilisation")
+    save(fig, "fcfs_station_utilisation", png=png)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--font-dir", type=Path)
+    parser.add_argument("--png", action="store_true", help="Also export 600 DPI PNGs")
     args = parser.parse_args()
     typography(args.font_dir)
     data = pd.read_csv(ROOT/"experiments/model1_fcfs/summary.csv").set_index(["rate_per_hour", "metric"])
-    congestion(data)
-    utilisation(data)
+    congestion(data, png=args.png)
+    utilisation(data, png=args.png)

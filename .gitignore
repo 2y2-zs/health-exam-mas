@@ -218,3 +218,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Optional raster exports of the poster figures
+/poster/figures/*.png

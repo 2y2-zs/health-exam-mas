@@ -1,33 +1,38 @@
 # Interim Poster
 
-The poster and video are due **2026-12-16 at 12:00** and count for 20% of the module mark. [Official schedule](../PROJECT_PROGRESS.md) · [Gantt chart](gantt.md)
+The [English poster](interim_poster.md) follows the eight official template sections. The poster and video are due **16 December 2026 at 12:00** and count for **20% of the module mark**. The [Gantt plan](gantt.md) supplies all task dates and milestones for Figure 3.
 
-## Course materials
+## Submission
 
-Use the 2026/27 Module Handbook (PDF pp. 4–5), the Week 9 S1 Assessment Introduction (pp. 3–12, 16), the Interim Poster Template, and Appendix A (marking rubrics) from PSP305 on LMO or the local course folder. Download Appendix B (Student AI Use Disclosure Form) from LMO.
+- Use the official Interim Poster Template and retain its headings in order: Abstract, Introduction, Motivation & Research Questions, Research Methodology, Performance Verification, Comparison & Evaluation, Conclusion & Plan for S2, and References.
+- Use Times New Roman, at least 24 pt (28 pt recommended), and IEEE references. At final size, supply colour and greyscale images at 300 DPI and line art and tables at 600 DPI.
+- Explain the research questions, method, verified progress, limitations, risks and next steps. Include the winter holiday and Semester 2 Gantt chart. Methodology, planning and progress together account for 40% of the poster rubric. Use evidence you have reviewed and can explain.
+- Record the five-minute presentation in your own voice, with yourself visible throughout. Submit the MP4 (H.264 video and AAC audio) via the LMO MAM link and verify playback. Name submitted files `Student Name-ID Number`.
+- Consult the 2026/27 Module Handbook (PDF pp. 4–5), Week 9 S1 Assessment Introduction (pp. 3–12, 16), template and Appendix A on LMO. Download Appendix B there. Complete Student Information and Parts A and C, and Part B for each AI tool and distinct use (version, date, purpose, contribution and student review). Keep course originals, disclosures, identifiers and the video in the local course folder.
 
-## Official template sections
+## Figures
 
-Use these headings in template order. The [English poster draft](drafts/interim_poster.md) follows the same order.
+Use the SVGs in PowerPoint. On a 36 × 48 in poster, the widths below retain labels of at least 24 pt. Use a spanning panel for the Gantt chart.
 
-1. Abstract
-2. Introduction
-3. Motivation & Research Questions
-4. Research Methodology
-5. Performance Verification
-6. Comparison & Evaluation
-7. Conclusion & Plan for S2
-8. References
+| Figure | Minimum width | Caption |
+| --- | ---: | --- |
+| [1. Patient flow](figures/patient_flow.svg) | 18 in | Each row traces one package. Filled circles mark required examinations in visit order, and server counts give each station’s parallel capacity. |
+| [2. Cutoff and drain](figures/cutoff_and_drain.svg) | 16.8 in | Cumulative admissions and departures for one FCFS day at 35 patients/hour (seed 7). The gap at minute 480 counts patients still present. Shading shows the interval to final departure. |
+| [3. Project schedule](figures/gantt_chart.svg) | 21.5 in | Bars show project work windows. Filled diamonds identify completed milestones and open diamonds mark upcoming ones. |
+| [4. Waiting and congestion](figures/fcfs_congestion.svg) | 19.5 in | Total patient waiting, patients remaining at cutoff and clearance time at three arrival rates. Points average 30 simulated days per rate. The P95 is calculated within each day. Whiskers show 95% confidence intervals for the day-level means. |
+| [5. Station utilisation](figures/fcfs_station_utilisation.svg) | 16.5 in | Share of available server-minutes occupied during minutes 0–480 at each station. Points and whiskers show means and 95% confidence intervals across 30 simulated days per arrival rate. |
 
-## Submission checklist
+## Reproduce the figures
 
-- Use the course poster template. Use Times New Roman. The minimum text size is 24 pt and the recommended size is 28 pt. Use IEEE reference style. Include the Gantt chart for the winter holiday and Semester 2.
-- At final poster size, supply colour and greyscale images at 300 DPI and line art and tables at 600 DPI.
-- Show the research question, the rationale for the method, progress backed by evidence, limitations, relevant risks and next steps. Methodology, project planning and progress accounts for 40% of the poster assessment rubric.
-- Record the five-minute presentation personally, with your own voice and yourself visible throughout. Submit the MP4 (H.264 video, AAC audio) through the LMO MAM video submission link and verify that it plays after upload.
-- Use `Student Name-ID Number` for the submitted filenames. Complete Student Information and Parts A and C in Appendix B. Complete Part B for each AI tool and distinct use, including the version, date, purpose, contribution and how you reviewed it.
-- Include only progress claims supported by evidence you have reviewed and can explain. [Project progress](../PROJECT_PROGRESS.md)
+From the repository root, with the project dependencies and Times New Roman installed:
 
-## Working files
+```shell
+python poster/scripts/generate_figures.py
+python poster/scripts/plot_fcfs_baseline.py
+```
 
-Use `drafts/` for outlines and `figures/` for reusable diagrams when available. Export the Gantt chart to fit the poster. Keep course originals, disclosures, personal identifiers and the recording in the local course folder.
+Both commands write SVGs to `poster/figures/`. Add `--png` to either command to also export local 600 DPI PNGs. Use `--font-dir PATH` for a directory containing the regular and bold Times New Roman TTFs. The first command reads the Model 1 configuration, replays the Figure 2 day against the [verification record](../docs/VERIFICATION.md), and renders the [Gantt plan](gantt.md). The second reads the saved [FCFS summary](../experiments/model1_fcfs/summary.csv). The baseline figures describe an uncalibrated simulation scenario.
+
+## Earlier AI-assisted figures
+
+On 24 November 2026, AI assistance was used to draft Model 0 architecture (two versions), agent interaction, patient lifecycle, a synthetic layout, an illustrative service-order comparison and a theoretical T01 timeline. The source was the Model 0 specification and verification plan at revision `1d51704`. These conceptual drawings require student review and disclosure in Appendix B if used. The images, original source list and figure-specific limitations remain in the [historical figure directory](https://github.com/2y2-zs/health-exam-mas/tree/7e1ad6d827170388cfe68c130521258d2cfbfe58/poster/figures).

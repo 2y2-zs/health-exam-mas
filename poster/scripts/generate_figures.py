@@ -1,4 +1,4 @@
-"""Generate the three interim poster figures. See the adjacent README for usage."""
+"""Generate the three interim poster figures. See poster/README.md for usage."""
 
 import argparse
 from bisect import bisect_right
@@ -15,8 +15,9 @@ from matplotlib import font_manager, pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
-OUT = Path(__file__).resolve().parent
-ROOT = OUT.parents[1]
+POSTER = Path(__file__).resolve().parents[1]
+ROOT = POSTER.parent
+OUT = POSTER / "figures"
 sys.path.insert(0, str(ROOT / "src"))
 from health_exam_mas.model1_config import default_model1_config
 from health_exam_mas.model1_fcfs import run_model1_fcfs
@@ -49,11 +50,12 @@ def typography(directory):
                          "svg.fonttype": "path", "svg.hashsalt": "psp305-poster"})
 
 
-def save(fig, name):
+def save(fig, name, *, png=False):
     svg = OUT / f"{name}.svg"
     fig.savefig(svg, metadata={"Date": None})
     svg.write_text(re.sub(r"[ \t]+\n", "\n", svg.read_text(encoding="utf-8")), encoding="utf-8")
-    fig.savefig(OUT / f"{name}.png", dpi=600)
+    if png:
+        fig.savefig(OUT / f"{name}.png", dpi=600)
     plt.close(fig)
 
 
@@ -68,7 +70,7 @@ def arrow(ax, start, end, color=TEAL):
         "shrinkA": 0, "shrinkB": 0})
 
 
-def patient_flow(cfg):
+def patient_flow(cfg, *, png=False):
     fig = plt.figure(figsize=(18, 7.6))
     heading(fig, "Patient flow through the examination centre",
             "Each row traces one package. Filled circles mark required examinations in visit order.")
@@ -96,10 +98,10 @@ def patient_flow(cfg):
         arrow(ax, (1.30, y), (10.36, y))
         ax.scatter([x[s] for s in spec.fixed_route], [y]*len(spec.fixed_route),
                    s=195, c=TEAL, edgecolors="white", linewidths=1.4, zorder=4)
-    save(fig, "patient_flow")
+    save(fig, "patient_flow", png=png)
 
 
-def cutoff_and_drain(cfg):
+def cutoff_and_drain(cfg, *, png=False):
     inputs = generate_day_inputs(cfg, seed=SEED)
     records = run_model1_fcfs(cfg, inputs).records
     arrivals = [e for e in records if e.event_type == "ARRIVAL"]
@@ -152,11 +154,11 @@ def cutoff_and_drain(cfg):
         y = .756 - i*.135
         fig.text(.722, y, label, va="top", fontsize=24, color=MUTED)
         fig.text(.722, y-.047, value, va="top", fontsize=29, weight="bold", color=TEAL)
-    save(fig, "cutoff_and_drain")
+    save(fig, "cutoff_and_drain", png=png)
 
 
-def gantt_chart():
-    source = (OUT.parent / "gantt.md").read_text(encoding="utf-8")
+def gantt_chart(*, png=False):
+    source = (POSTER / "gantt.md").read_text(encoding="utf-8")
     as_of = date.fromisoformat(re.search(r"Status as of (\d{4}-\d{2}-\d{2})", source)[1])
     block = source.split("```mermaid\n", 1)[1].split("```", 1)[0]
     rows, ends = [], {}
@@ -223,15 +225,16 @@ def gantt_chart():
                     linewidth=1.4, hatch=None if done or active else "//")
         ax.text(-.66, y, name, transform=ax.get_yaxis_transform(), va="center", clip_on=False)
     ax.set_xlabel("November 2026 – May 2027", labelpad=9)
-    save(fig, "gantt_chart")
+    save(fig, "gantt_chart", png=png)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--font-dir", type=Path, help="Directory of Times New Roman TTFs if not installed")
+    parser.add_argument("--png", action="store_true", help="Also export 600 DPI PNGs")
     args = parser.parse_args()
     typography(args.font_dir)
     config = default_model1_config(arrival_rate_per_hour=35)
-    patient_flow(config)
-    cutoff_and_drain(config)
-    gantt_chart()
+    patient_flow(config, png=args.png)
+    cutoff_and_drain(config, png=args.png)
+    gantt_chart(png=args.png)
