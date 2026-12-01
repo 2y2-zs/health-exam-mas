@@ -2,7 +2,7 @@
 
 ## Abstract
 
-Two patients can arrive at a health examination centre in one order and reach their next shared station in the opposite order. This project models how station queues form as patients complete different examination packages. A six-station Python/SimPy simulation now runs a full day under first-come, first-served (FCFS). Ninety simulated days quantify how waiting and clearance vary with demand under FCFS.
+In a six-station health examination centre, each patient joins several queues during one visit. We simulated 90 days under first-come, first-served (FCFS) scheduling. As arrivals increased from 35 to 45 patients/hour, mean total waiting rose from 5.62 to 39.05 minutes, and ECG utilisation reached 98.30%. These results establish the baseline for RQ2. Comparisons with other queue rules have yet to begin.
 
 ## Introduction
 
@@ -18,23 +18,25 @@ At each examination, two decisions affect waiting. Routing determines which stat
 
 **Published inputs.** Lv et al. report examination times and room or device counts for a batch examination setting [3, Sec. 6.2, Table 12]. Model 1 adapts these counts as parallel capacities for blood draw (3), ECG (2), internal medicine (1), ophthalmology (1), X-ray (1) and ultrasound (4). The service means include sex-specific ultrasound times.
 
-**Scenario assumptions.** Patients follow a fixed route through the exams in their package. The three packages have assumed shares of 40%, 35% and 25%. Arrivals follow a homogeneous Poisson process, with a baseline rate of 35 patients/hour. Service times follow Gamma distributions with a coefficient of variation of 0.2. Travel takes one minute between stations. These choices await calibration against daily-centre data.
+**Scenario assumptions.** Patients follow a fixed route through the exams in their package. The assumed shares are 40% for P1, 35% for P2 and 25% for P3 (Figure 1). Arrivals follow a homogeneous Poisson process, with a baseline rate of 35 patients/hour. Service times follow Gamma distributions with a coefficient of variation of 0.2. Travel takes one minute between stations. These choices await calibration against daily-centre data.
 
 **Implementation.** Patient agents track required and completed exams. Stations own their queues and servers. The coordinator orders events that share a timestamp. Munavalli et al. used matched inputs in outpatient simulations [4]. Here, separate random streams fix arrivals, packages, sex and service times so each policy can face the same day.
 
 ## Performance Verification
 
-The student reports that all Model 0 independent acceptance scenarios passed on 30 November 2026. On 1 December, Model 1 development checks recorded six passing FCFS integration tests and 53 passing Coordinator and station regression cases.
+The student reports that Model 0 passed independent acceptance on 30 November 2026. For Model 1, all applicable I1–I9 checks passed on the ordered event logs of all 90 FCFS days. The audit covered capacity, patient state, route eligibility, visit ownership, timing, FCFS order and final drain. All 24,348 admitted patients departed, completing 118,054 examinations.
 
-Six additional FCFS runs covered 20, 35 and 45 arrivals/hour, each with seeds 7 and 19. Every admitted patient departed once. Every required visit completed and released its server. Occupancy stayed within capacity at each station and returned to zero. In the 45/hour run with seed 7, 47 patients remained after events at minute 480. The last patient left 82.02 minutes later. This trace checks that the runner continues serving patients after admissions close.
+Figure 2 shows one day at 35 patients/hour (seed 7). By the admission cutoff at minute 480, 265 of 285 patients had departed and 20 remained. The final patient left at minute 516.74, giving a clearance time of 36.74 minutes.
 
 ## Comparison & Evaluation
 
-Across 30 days per rate, mean total patient waiting was 0.81, 5.62 and 39.05 minutes at 20, 35 and 45 arrivals/hour, respectively. ECG utilisation reached 98.30% at 45/hour, when the mean time to clear the centre after cutoff was 91.99 minutes. These results describe an uncalibrated FCFS scenario. RQ2 will compare a selected rule with FCFS on matched days, keeping routes, staffing and sampled service needs fixed. A rule may use only information available when a server becomes free. Station wait (service start minus queue entry) and time from admission cutoff to final departure are candidate measures. Policy selection, outcome definitions, replication counts and uncertainty estimates remain open.
+Each demand level used 30 independently seeded days (seeds 1–30). Figure 4 shows means across days with 95% confidence intervals. At 20, 35 and 45 patients/hour, mean total waiting per patient was 0.81, 5.62 and 39.05 minutes, respectively. At 45/hour, the mean of the daily 95th-percentile waits reached 73.02 minutes. Mean time to clear the centre after cutoff rose from 13.48 to 23.55 to 91.99 minutes across the three demand levels.
+
+ECG was the most heavily used station at every demand level (Figure 5). Its two servers were occupied for 50.21%, 86.95% and 98.30% of available server-minutes during minutes 0–480. This near-saturation identifies ECG as a likely bottleneck in the high-demand scenario.
 
 ## Conclusion & Plan for S2
 
-The runner links patient routes, queue entry and server release in a replayable trace. The applicable Model 1 invariants held across all 90 baseline days. Next, select an RQ2 policy and compare it with FCFS on matched inputs, then assess sensitivity to demand assumptions. The Dissertation will report which findings depend on those assumptions. External validation requires operating data from a daily centre.
+In the simulated high-demand scenario, an average of 58.27 patients remained at the admission cutoff. The FCFS baseline provides a reference for testing whether another queue rule can reduce waiting with the same capacity. RQ2 remains planned (Figure 3). The next step is to select a rule and compare it with FCFS on matched days, holding arrivals, routes and service needs fixed. The scenario has yet to be calibrated or validated against operating data from a daily centre.
 
 ## References
 

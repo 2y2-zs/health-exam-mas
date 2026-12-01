@@ -1,6 +1,6 @@
 # Gantt chart
 
-Status as of 2026-12-01. Completed milestones reflect the student acceptance report and the recorded development checks. Future work windows are planning targets. [Official schedule](../PROJECT_PROGRESS.md)
+Status as of 2026-12-02. Completed milestones reflect the student acceptance report and the recorded development checks and baseline experiment. Future work windows are planning targets. [Official schedule](../PROJECT_PROGRESS.md)
 
 ```mermaid
 gantt
@@ -15,12 +15,12 @@ gantt
     Model 0 student independent acceptance :done, milestone, m0_gate, 2026-11-30, 0d
     Model 1 six-station FCFS runner implemented :done, milestone, m1_runner, 2026-12-01, 0d
     Initial integration checks and six stochastic runs recorded :done, milestone, m1_checks, 2026-12-01, 0d
+    Applicable Model 1 invariants checked on all 90 days :done, milestone, invariants, 2026-12-01, 0d
+    FCFS baseline experiment completed (90 days) :done, milestone, baseline, 2026-12-01, 0d
     Prepare evidence, poster and five-minute video :poster, 2026-11-20, 2026-12-16
     Interim Poster official deadline :crit, milestone, interim, 2026-12-16, 0d
 
     section Winter holiday targets
-    Complete remaining Model 1 invariant checks :invariants, 2026-12-17, 2026-12-31
-    Analyse the FCFS baseline :baseline, 2027-01-01, 2027-01-17
     Write introduction, literature review and methods :methods, 2026-12-17, 2027-01-18
     Compare selected RQ2 policies on matched days :rq2, 2027-01-18, 2027-01-25
     Assemble complete Dissertation draft :assemble, 2027-01-26, 2027-01-31
@@ -40,8 +40,8 @@ gantt
 
 | Date | Milestone |
 | --- | --- |
+| 2026-12-01 | Completed the applicable I1–I9 checks and the 90-day FCFS baseline experiment. |
 | **2026-12-16 12:00** | Official Interim Poster and video submission deadline. |
-| 2026-12-31 | Internal target for the remaining Model 1 invariant checks. |
 | 2027-01-25 | Target for first RQ2 results, after checking the Model 1 baseline and agreeing the comparison policy and experiment design. |
 | 2027-01-31 | Target for a complete Dissertation draft with traceable results, sources and clearly stated limitations. |
 | **2027-02-05** | Internal target to send the draft to the supervisor before Lunar New Year. |
