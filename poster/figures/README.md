@@ -1,4 +1,18 @@
-# PSP305 design figures — draft images
+# Interim poster figures
+
+## Model 1 figures and captions
+
+**Figure 1.** Patients follow the fixed examination route for their assigned package. A filled circle marks a required examination. Server counts indicate parallel capacity at each station. [SVG](patient_flow.svg) · [PNG](patient_flow.png)
+
+**Figure 2.** Cumulative admissions and departures in a single FCFS run at 35 patients/hour (seed 7). The shaded interval extends from the admission cutoff to the final departure. The gap between the curves at cutoff counts patients still in the centre. [SVG](cutoff_and_drain.svg) · [PNG](cutoff_and_drain.png)
+
+**Figure 3.** Project schedule as of 1 December 2026. Bars show work windows and diamonds mark milestones. Filled diamonds identify completed milestones and open diamonds identify upcoming ones. [SVG](gantt_chart.svg) · [PNG](gantt_chart.png)
+
+Run `python poster/figures/generate_figures.py` from the repository root with the project dependencies and Times New Roman installed. Alternatively, pass `--font-dir PATH` pointing to the regular and bold Times New Roman TTFs. The script reads the package routes and capacities from the Model 1 configuration, replays the FCFS day, checks the published row in [VERIFICATION.md](../../docs/VERIFICATION.md), and reads task dates and dependencies from [gantt.md](../gantt.md).
+
+For a 36 × 48 in poster, place the three figures at widths of at least 18, 16.8 and 21.5 in, respectively, to retain the 24 pt minimum label size. Use a spanning panel for the Gantt chart. The SVGs preserve font outlines. The PNGs are exported at 600 DPI at those native widths.
+
+## Earlier Model 0 draft images
 
 AI-assisted visual drafts created 2026-11-24, based on Model 0 specification and verification plan at development revision `1d51704`. Student review required before assessment use; record AI assistance in Appendix B.
 
