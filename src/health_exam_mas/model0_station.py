@@ -1,4 +1,6 @@
+from collections.abc import Callable
 from dataclasses import dataclass
+from math import isfinite
 
 import simpy
 
@@ -28,25 +30,19 @@ class ActiveVisit:
     completion_recorded: bool = False
 
 
-class AOnlyCoordinatedStation:
+class CoordinatedStation:
     def __init__(
         self,
         env: simpy.Environment,
-        station_id: str = "A",
-    ):
+        station_id: str,
+        *,
+        capacity: int,
+        service_duration_for: Callable[[tuple[str, str]], float],
+    ) -> None:
         self.env = env
         self.station_id = station_id
-        self.config = MODEL0_STATIONS[station_id]
-
-        if self.config.service_duration <= 0:
-            raise ValueError(
-                "This prototype requires positive service duration"
-            )
-
-        self.resource = simpy.Resource(
-            env,
-            capacity=self.config.capacity,
-        )
+        self._service_duration_for = service_duration_for
+        self.resource = simpy.Resource(env, capacity=capacity)
 
         self.waiting: list[WaitingVisit] = []
         self.active: dict[str, ActiveVisit] = {}
@@ -245,8 +241,13 @@ class AOnlyCoordinatedStation:
                 ),
             )
 
-            self.waiting.remove(next_visit)
             patient = next_visit.patient
+            duration = self._service_duration_for((patient.patient_id, self.station_id))
+            ends_at = self.env.now + duration
+            if not isfinite(ends_at) or ends_at <= self.env.now:
+                raise ValueError(f"Service duration must advance time for {next_visit.visit_id!r}")
+
+            self.waiting.remove(next_visit)
 
             # The station chooses the patient. SimPy grants the available slot.
             request = self.resource.request()
@@ -266,10 +267,7 @@ class AOnlyCoordinatedStation:
                 patient=patient,
                 visit_id=next_visit.visit_id,
                 request=request,
-                ends_at=(
-                    self.env.now
-                    + self.config.service_duration
-                ),
+                ends_at=ends_at,
             )
 
             self.peak_resource_count = max(
@@ -291,3 +289,19 @@ class AOnlyCoordinatedStation:
                 ),
                 phase=5,
             )
+
+
+class AOnlyCoordinatedStation(CoordinatedStation):
+    """Coordinated station configured with the fixed Model 0 fixture."""
+
+    def __init__(self, env: simpy.Environment, station_id: str = "A") -> None:
+        self.config = MODEL0_STATIONS[station_id]
+        if self.config.service_duration <= 0:
+            raise ValueError("This prototype requires positive service duration")
+
+        super().__init__(
+            env,
+            station_id,
+            capacity=self.config.capacity,
+            service_duration_for=lambda _: self.config.service_duration,
+        )

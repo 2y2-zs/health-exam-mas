@@ -58,4 +58,17 @@ The packaged coordinated runner is the formal Model 0 path; Native execution rem
 
 ## Model 1 and RQ2 verification boundary
 
-Model 1 currently has configuration and separately seeded, reproducible arrival/package/sex/Gamma service **input generation**. It does not yet have a complete six-station coordinated run, a verified FCFS baseline, calibrated external inputs, or RQ2 experiments. Before comparing policies, check configuration mapping, stochastic input validity and replay, all Model 0 invariants where applicable, six-station visit/resource accounting, inclusive cutoff and drain, raw same-time event order, and repeated runs with matched exogenous inputs. Define outcomes and uncertainty intervals before reporting effects. A passed synthetic software test is not hospital validation.
+Targeted development checks for the FCFS integration passed on Python 3.12 and SimPy 4.1.2. The six Model 1 checks covered a deterministic case for route, capacity, FCFS ties, inclusive cutoff and drain, exact fractional arrival times, replay of the default seed 42 day, and invalid admitted service inputs. The generated day produced 257 departures and 1,271 completed and released visits. The 53 selected Coordinator and station regression cases also passed.
+
+On 2026-12-01, six additional generated days were run through `run_model1_fcfs` with the scenario defaults and the rates and seeds below. For each day, the event trace showed that every planned arrival was admitted and departed once. Every required patient–station visit entered the queue, started, completed and released capacity once, in that order. Station occupancy stayed within configured capacity and returned to zero.
+
+| Arrivals/hour | Seed | Departures | Visits released | Patients still present after events at minute 480 | Minutes from cutoff to last departure |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 20 | 7 | 154 | 736 | 2 | 12.31 |
+| 20 | 19 | 160 | 762 | 5 | 16.96 |
+| 35 | 7 | 285 | 1,373 | 20 | 36.74 |
+| 35 | 19 | 287 | 1,382 | 21 | 43.38 |
+| 45 | 7 | 357 | 1,717 | 47 | 82.02 |
+| 45 | 19 | 356 | 1,725 | 51 | 77.14 |
+
+Checks of all applicable invariants, external calibration and RQ2 experiments remain pending. Define outcomes and uncertainty intervals before reporting policy effects.

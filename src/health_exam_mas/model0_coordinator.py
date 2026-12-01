@@ -1,5 +1,6 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
-from math import isfinite
+from math import isfinite, nextafter
 
 import simpy
 
@@ -14,7 +15,7 @@ from .model0 import (
     transition_patient_state,
 )
 
-from .model0_station import AOnlyCoordinatedStation
+from .model0_station import CoordinatedStation
 
 
 @dataclass(frozen=True)
@@ -47,32 +48,34 @@ class MultiStationCoordinator:
     def __init__(
         self,
         env: simpy.Environment,
-        stations: dict[str, AOnlyCoordinatedStation],
+        stations: dict[str, CoordinatedStation],
         event_log: EventLog,
         *,
         intake_cutoff: float | None = None,
+        travel_times: Mapping[tuple[str, str], float] | None = None,
     ) -> None:
         if not isinstance(stations, dict):
             raise TypeError("stations must be a dictionary")
 
-        if set(stations) not in ({"A", "B"}, set(self.STATION_ORDER)):
-            raise ValueError(
-                "MultiStationCoordinator requires stations A and B, with C optional"
+        if travel_times is None:
+            if set(stations) not in ({"A", "B"}, set(self.STATION_ORDER)):
+                raise ValueError(
+                    "MultiStationCoordinator requires stations A and B, with C optional"
+                )
+            station_ids = tuple(
+                station_id for station_id in self.STATION_ORDER if station_id in stations
             )
+            travel_times = MODEL0_TRAVEL_TIMES
+        else:
+            station_ids = tuple(sorted(stations))
 
-        station_ids = tuple(
-            station_id for station_id in self.STATION_ORDER if station_id in stations
-        )
         for station_id in station_ids:
             station = stations[station_id]
 
-            if not isinstance(
-                station,
-                AOnlyCoordinatedStation,
-            ):
+            if not isinstance(station, CoordinatedStation):
                 raise TypeError(
                     f"Station {station_id!r} must be "
-                    "an AOnlyCoordinatedStation"
+                    "a CoordinatedStation"
                 )
 
             if station.station_id != station_id:
@@ -95,10 +98,11 @@ class MultiStationCoordinator:
         self.env = env
         self.event_log = event_log
         self.intake_cutoff = intake_cutoff
+        self._travel_times = dict(travel_times)
 
         self.station_ids = station_ids
 
-        self.stations: dict[str, AOnlyCoordinatedStation] = {
+        self.stations: dict[str, CoordinatedStation] = {
             station_id: stations[station_id]
             for station_id in self.station_ids
         }
@@ -182,7 +186,7 @@ class MultiStationCoordinator:
             )
 
         try:
-            duration = MODEL0_TRAVEL_TIMES[
+            duration = self._travel_times[
                 (travel.origin, travel.destination)
             ]
         except KeyError as exc:
@@ -256,7 +260,7 @@ class MultiStationCoordinator:
 
         origin = patient.location
         try:
-            duration = MODEL0_TRAVEL_TIMES[(origin, destination)]
+            duration = self._travel_times[(origin, destination)]
         except KeyError as exc:
             raise ValueError(
                 f"Unknown directed travel route {origin!r} -> "
@@ -376,7 +380,7 @@ class MultiStationCoordinator:
                 )
 
             try:
-                duration = MODEL0_TRAVEL_TIMES[
+                duration = self._travel_times[
                     (travel.origin, travel.destination)
                 ]
             except KeyError as exc:
@@ -603,7 +607,7 @@ class MultiStationCoordinator:
                 )
 
             try:
-                duration = MODEL0_TRAVEL_TIMES[
+                duration = self._travel_times[
                     (ENTRY_LOCATION, destination)
                 ]
             except KeyError as exc:
@@ -922,8 +926,7 @@ class MultiStationCoordinator:
         if next_time is None:
             return []
 
-        if next_time > self.env.now:
-            yield self.env.timeout(next_time - self.env.now)
+        yield from self._advance_to(next_time)
 
         return self.complete_due_services()
 
@@ -935,13 +938,20 @@ class MultiStationCoordinator:
         if next_time is None:
             return ([], [])
 
-        if next_time > self.env.now:
-            yield self.env.timeout(next_time - self.env.now)
+        yield from self._advance_to(next_time)
 
         released = self.complete_due_services()
         arrived = self.commit_due_arrivals()
 
         return (released, arrived)
+
+    def _advance_to(self, target: float):
+        while self.env.now < target:
+            delay = target - self.env.now
+            # A relative timeout can round past the absolute event timestamp.
+            if self.env.now + delay > target:
+                delay = nextafter(delay, 0.0)
+            yield self.env.timeout(delay)
 
     def dispatch_available_services(self) -> None:
         for station_id in self.station_ids:
