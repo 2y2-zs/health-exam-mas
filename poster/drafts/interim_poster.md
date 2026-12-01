@@ -2,7 +2,7 @@
 
 ## Abstract
 
-Two patients can arrive at a health examination centre in one order and reach their next shared station in the opposite order. This project models how station queues form as patients complete different examination packages. A six-station Python/SimPy simulation now runs a full day under first-come, first-served (FCFS). Six generated days have been checked for patient and resource accounting. They provide a reproducible starting point for comparing scheduling policies in Semester 2.
+Two patients can arrive at a health examination centre in one order and reach their next shared station in the opposite order. This project models how station queues form as patients complete different examination packages. A six-station Python/SimPy simulation now runs a full day under first-come, first-served (FCFS). Ninety simulated days quantify how waiting and clearance vary with demand under FCFS.
 
 ## Introduction
 
@@ -30,11 +30,11 @@ Six additional FCFS runs covered 20, 35 and 45 arrivals/hour, each with seeds 7 
 
 ## Comparison & Evaluation
 
-The recorded runs cover FCFS only. RQ2 will compare a selected rule with FCFS on matched days, keeping routes, staffing and sampled service needs fixed. A rule may use only information available when a server becomes free. Station wait (service start minus queue entry) and time from admission cutoff to final departure are candidate measures. Policy selection, outcome definitions, replication counts and uncertainty estimates remain open.
+Across 30 days per rate, mean total patient waiting was 0.81, 5.62 and 39.05 minutes at 20, 35 and 45 arrivals/hour, respectively. ECG utilisation reached 98.30% at 45/hour, when the mean time to clear the centre after cutoff was 91.99 minutes. These results describe an uncalibrated FCFS scenario. RQ2 will compare a selected rule with FCFS on matched days, keeping routes, staffing and sampled service needs fixed. A rule may use only information available when a server becomes free. Station wait (service start minus queue entry) and time from admission cutoff to final departure are candidate measures. Policy selection, outcome definitions, replication counts and uncertainty estimates remain open.
 
 ## Conclusion & Plan for S2
 
-The runner links patient routes, queue entry and server release in a replayable trace. Next, complete the remaining Model 1 invariant checks and analyse the FCFS baseline. Then run the agreed RQ2 comparisons and test their sensitivity to demand assumptions. The Dissertation will report which findings depend on those assumptions. External validation requires operating data from a daily centre.
+The runner links patient routes, queue entry and server release in a replayable trace. The applicable Model 1 invariants held across all 90 baseline days. Next, select an RQ2 policy and compare it with FCFS on matched inputs, then assess sensitivity to demand assumptions. The Dissertation will report which findings depend on those assumptions. External validation requires operating data from a daily centre.
 
 ## References
 

@@ -9,6 +9,8 @@ Updated 2026-12-01. The active development branch is `model1/v1.0`. [Research sc
 - Model 1 V1.0 scenario configuration and reusable, seeded Poisson arrival, package/sex and Gamma service input generation are implemented in [model1_config.py](src/health_exam_mas/model1_config.py) and [model1_inputs.py](src/health_exam_mas/model1_inputs.py). The targeted Model 1 input checks were reported as **33 passed** at code checkpoint `f528f02` during development; this is an input-component check, not a complete Model 1 acceptance or experiment.
 - [The Model 1 FCFS runner](src/health_exam_mas/model1_fcfs.py) connects the six stations and a `DayInputs` plan to the coordinated simulation. Development checks cover a deterministic six-station case, replay of one generated day, and cutoff and drain at 20, 35 and 45 arrivals/hour with seeds 7 and 19.
 
+- Model 1 FCFS baseline analysis is complete for the 90 specified stochastic days. Applicable I1–I9 checks passed on all runs. [Daily metrics and summary statistics](experiments/model1_fcfs/) · [Definitions and verification](docs/VERIFICATION.md#model-1-fcfs-baseline-experiment).
+
 ## In progress
 
 - Prepare the Interim Poster and explain what is implemented versus planned. The official poster/video deadline is **2026-12-16 12:00** (PSP305 2026/27 Module Handbook, p. 4). [Poster materials](poster/README.md).
@@ -16,7 +18,7 @@ Updated 2026-12-01. The active development branch is `model1/v1.0`. [Research sc
 
 ## Not yet completed
 
-- Remaining Model 1 invariant checks, operating-data calibration and external validation.
+- Operating-data calibration and external validation.
 - Selection and implementation of non-FCFS RQ2 policies, outcome definitions, matched-input comparison experiments and findings. SPT, LST and SERPT are candidates only.
 - Optional Model 2 behaviour and RQ3 improvement.
 

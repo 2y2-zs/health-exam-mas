@@ -12,6 +12,14 @@ Run `python poster/figures/generate_figures.py` from the repository root with th
 
 For a 36 × 48 in poster, place the three figures at widths of at least 18, 16.8 and 21.5 in, respectively, to retain the 24 pt minimum label size. Use a spanning panel for the Gantt chart. The SVGs preserve font outlines. The PNGs are exported at 600 DPI at those native widths.
 
+## FCFS baseline experiment
+
+**Figure 4.** Total waiting time, patients still in the centre at minute 480, and clearance time under three arrival rates. Symbols show means over 30 simulated days. Daily P95 is computed within each day before averaging. Whiskers are two-sided 95% confidence intervals for the corresponding day-level mean. [SVG](fcfs_congestion.svg) · [PNG](fcfs_congestion.png)
+
+**Figure 5.** Mean station utilisation over minutes 0–480 with 95% confidence intervals across 30 days at each arrival rate. Busy time after cutoff is excluded from both the numerator and the observation window. [SVG](fcfs_station_utilisation.svg) · [PNG](fcfs_station_utilisation.png)
+
+Regenerate the baseline CSVs with `python experiments/model1_fcfs/run.py`, then run `python poster/figures/plot_fcfs_baseline.py` (same optional `--font-dir PATH`). Native widths are 19.5 and 16.5 inches, respectively. Both figures describe an uncalibrated simulation scenario.
+
 ## Earlier Model 0 draft images
 
 AI-assisted visual drafts created 2026-11-24, based on Model 0 specification and verification plan at development revision `1d51704`. Student review required before assessment use; record AI assistance in Appendix B.
