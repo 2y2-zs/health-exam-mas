@@ -1,6 +1,7 @@
 # Planned development dependencies; versions should be fixed after local environment setup.
 simpy
 numpy
+scipy  # Stage 2 Gamma inverse CDF
 pandas
 matplotlib
 pytest

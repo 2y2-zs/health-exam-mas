@@ -87,7 +87,7 @@ Eight trace-analysis tests and six runner integration tests passed. The analytic
 
 ## Model 1 V1.1 verification and experiment plan
 
-**Stage 1 patient and route checks completed on 2026-12-02.** The 90-day V1.0 results above remain associated with their recorded code revision. V1.1 evidence below covers software verification only. E2–E4 and RQ2 remain pending. The definitions and versioned rules are in [MODEL_SPEC.md](MODEL_SPEC.md#model-1-v11-proposed-fcfs-baseline). E1 and E2 are prerequisites for interpreting E3 and E4.
+**Stage 1 patient/route and Stage 2 stochastic input checks completed on 2026-12-02.** The 90-day V1.0 results above remain associated with their recorded code revision. V1.1 evidence below covers software verification only. E2–E4 and RQ2 remain pending. The definitions and versioned rules are in [MODEL_SPEC.md](MODEL_SPEC.md#model-1-v11-proposed-fcfs-baseline). E1 and E2 are prerequisites for interpreting E3 and E4.
 
 ### E1 — Specification and input verification
 
@@ -105,6 +105,44 @@ Run `python -m pytest -q -o pythonpath=src tests/test_model1*.py`. Python 3.12.1
 The input-only diagnostics used the default HPP at 35/hour. For seeds 0–15, the 4,519 registrations yielded 1,393 core, 2,011 XR only, 474 US only and 641 with both optional exams. XR occurred in 2,652 registrations and US in 1,115. The F mark occurred 2,247 times. Conditional mean US needs were 11.3784 minutes (F, n=535) and 7.4299 minutes (M, n=580). Each deviation was within the prespecified five theoretical standard errors of its target. On core-only inputs for seeds 0–7 (2,311 registrations), all six R1 suffixes and all 24 R2 permutations occurred; counts per ordering ranged from 372 to 406 and 80 to 115 respectively, within the same binomial tolerance. These are generator diagnostics for project assumptions.
 
 At seed 7, switching route modes preserved every service draw. Changing uptake to XR=0 and US=1 preserved marks, registration times and all shared visit draws. A separate V1.0 replay at 35/hour, seed 7 reproduced the archived daily row, including 285 admissions, 20 remaining at cutoff and 36.737621 minutes to clear. Comparing the Stage 1 branch with its base `43fe1f0` yielded identical V1.0 registration records, 1,373 service inputs and all 11,839 ordered event records. Historical Native Model 0 diagnostics are recorded above and were outside this run.
+
+#### Stage 2 stochastic input checks (2026-12-02)
+
+Run `python -m pytest -q -s -o pythonpath=src tests/test_model1*.py` from the repository root. Python 3.12.16, NumPy 2.3.5, SciPy 1.17.0, SimPy 4.1.2 and pytest 9.2.0 gave **117 passed** (42 [Stage 2 cases](../tests/test_model1_stochastic.py) and 75 existing Model 1 cases). The historical Native Model 0 diagnostics were outside this selection.
+
+**Arrival diagnostics.** The fixed design used seeds 0–511 at each demand and paired A0, A1 and A2 within each seed. For n=512 and expected count μ, the tolerance for the daily or hourly mean was six times √(μ/n). For the daily sample variance it was six times √(μ/n + 2μ²/(n−1)). For nonzero disjoint hourly bins the diagnostic cutoff for absolute sample correlation was 6/√(n−1). Zero-intensity bins had to contain exactly zero arrivals. Ordered times were transformed back using independently specified hourly masses. The pooled uniform empirical CDF had to meet the Dvoretzky–Kiefer–Wolfowitz bound √[log(2/10⁻⁶)/(2N)], with N the total sample size at that demand.
+
+| Demand/hour | Target daily mean and variance | Observed mean | Observed variance | Maximum uniform CDF discrepancy, all profiles |
+| ---: | ---: | ---: | ---: | ---: |
+| 20 | 160 | 159.902 | 170.268 | 0.00226 |
+| 35 | 280 | 280.748 | 274.983 | 0.00214 |
+| 45 | 360 | 360.516 | 317.808 | 0.00104 |
+
+| Demand/hour | Profile | Observed mean registrations by hour, opening to cutoff | Largest absolute disjoint-bin correlation |
+| ---: | --- | --- | ---: |
+| 20 | A0 | 20.053, 20.068, 20.104, 20.037, 19.732, 20.154, 19.730, 20.023 | 0.1062 |
+| 20 | A1 | 34.352, 31.615, 25.680, 19.809, 17.107, 14.137, 11.453, 5.750 | 0.0780 |
+| 20 | A2 | 49.299, 70.279, 29.582, 10.742, 0, 0, 0, 0 | 0.0748 |
+| 35 | A0 | 35.203, 35.293, 35.025, 34.908, 35.223, 35.320, 35.098, 34.678 | 0.1038 |
+| 35 | A1 | 60.430, 55.137, 44.639, 35.688, 30.160, 24.926, 19.889, 9.881 | 0.0923 |
+| 35 | A2 | 86.432, 123.646, 52.277, 18.393, 0, 0, 0, 0 | 0.0495 |
+| 45 | A0 | 44.863, 45.080, 45.436, 44.910, 45.098, 44.895, 45.047, 45.188 | 0.1279 |
+| 45 | A1 | 77.135, 71.168, 57.645, 45.160, 38.299, 32.502, 25.850, 12.758 | 0.1125 |
+| 45 | A2 | 110.779, 158.330, 67.262, 24.145, 0, 0, 0, 0 | 0.1028 |
+
+**Service diagnostics.** Seeds 0–31 at 35/hour yielded 9,014 patient plans. Station CVs were deliberately unequal in this input fixture. For target mean m, CV v and stratum size n, the predeclared tolerances were six times mv/√n for the mean and six times v√[(1+v²)/(2n)] for the sample CV (Gamma delta-method approximation). All durations were positive and every stratum met both tolerances.
+
+| Station / sex | Visits | Target mean (min) | Observed mean (min) | Target CV | Observed CV |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| BD | 9,014 | 0.80 | 0.79896 | 0.1 | 0.10186 |
+| ECG | 9,014 | 3.00 | 3.01161 | 0.2 | 0.20056 |
+| IM | 9,014 | 1.25 | 1.24355 | 0.4 | 0.39778 |
+| OPH | 9,014 | 1.30 | 1.30162 | 1.0 | 1.00465 |
+| XR | 5,347 | 1.00 | 1.00182 | 0.2 | 0.19526 |
+| US / F | 1,098 | 11.37 | 11.38946 | 0.4 | 0.40570 |
+| US / M | 1,214 | 7.32 | 7.15463 | 0.4 | 0.41113 |
+
+**Matching and replay.** At 35/hour and seed 7, all three profiles shared 317 patients, ordered quantiles, marks, packages, routes and visit inputs. Each profile's restored day reproduced its own full FCFS event sequence and passed the I1–I9 trace audit through drain. Changing only ECG CV retained every visit quantile and all other service durations. Route and uptake changes preserved shared visits. The Stage 1 seed-7 JSON and ordered event fingerprints matched the parent commit `8d6c073`; the V1.0 archived daily-row regression passed. These checks assess the software against its generating assumptions. Calibration to operational data remains open.
 
 ### E2 — Analytical benchmarks
 

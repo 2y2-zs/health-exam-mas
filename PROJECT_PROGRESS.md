@@ -13,6 +13,8 @@ Updated 2026-12-02. The active development branch is `model1/v1.1`. [Research sc
 
 - Model 1 V1.1 Stage 1 implements matched patient marks, four packages and patient-specific R0/R1/R2 routes. [Stage 1 verification](docs/VERIFICATION.md#stage-1-development-check-2026-12-02).
 
+- Model 1 V1.1 Stage 2 implements matched A0/A1/A2 arrivals, station-specific Gamma quantiles and versioned replay. [Stage 2 verification](docs/VERIFICATION.md#stage-2-stochastic-input-checks-2026-12-02).
+
 ## In progress
 
 - Prepare the Interim Poster and explain what is implemented versus planned. The official poster/video deadline is **2026-12-16 12:00** (PSP305 2026/27 Module Handbook, p. 4). [Poster materials](poster/README.md).

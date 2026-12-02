@@ -130,13 +130,9 @@ class V11DayInputs(DayInputs):
         if any(p.rules != self.rules for p in self.arrivals):
             raise ValueError("Patient and day route rules differ")
 
-    def to_json(self) -> str:
-        """Record the realised exogenous inputs; replay uses the same centre configuration."""
+    def _record(self) -> dict:
         rules = self.rules
-        visits: dict[str, dict[str, float]] = {}
-        for (patient_id, station), minutes in self.service_minutes.items():
-            visits.setdefault(patient_id, {})[station] = minutes
-        payload = {
+        return {
             "schema_version": self.schema_version,
             "seed": self.seed,
             "rules": {"mode": rules.mode, "xr_probability": rules.xr_probability,
@@ -146,34 +142,73 @@ class V11DayInputs(DayInputs):
                  "xr_mark": p.xr_mark, "us_mark": p.us_mark, "sex_mark": p.sex_mark, "route": p.route}
                 for p in self.arrivals
             ],
-            "service_minutes": visits,
+            "service_minutes": _group_visits(self.service_minutes),
         }
-        return json.dumps(payload, sort_keys=True, allow_nan=False)
+
+    def to_json(self) -> str:
+        return json.dumps(self._record(), sort_keys=True, allow_nan=False)
 
     @classmethod
     def from_json(cls, record: str) -> "V11DayInputs":
         payload = json.loads(record)
-        if payload["schema_version"] != cls.schema_version:
-            raise ValueError("Unsupported Stage 1 input schema")
-        options = payload["rules"]
-        options["predecessors"] = frozenset(tuple(edge) for edge in options["predecessors"])
-        rules = PatientRouteRules(**options)
-        patients = tuple(V11Arrival(**p, rules=rules) for p in payload["arrivals"])
-        durations = {(pid, station): minutes for pid, visits in payload["service_minutes"].items()
-                     for station, minutes in visits.items()}
-        return cls(patients, durations, payload["seed"], rules)
+        if payload["schema_version"] == cls.schema_version:
+            return cls._from_record(payload)
+        if cls is V11DayInputs:
+            from .model1_stochastic import Stage2DayInputs
+            if payload["schema_version"] == Stage2DayInputs.schema_version:
+                return Stage2DayInputs._from_record(payload)
+        raise ValueError("Unsupported V1.1 input schema")
+
+    @classmethod
+    def _from_record(cls, payload: dict) -> "V11DayInputs":
+        return cls(**_patient_fields(payload))
+
+
+def _group_visits(values):
+    visits = {}
+    for (pid, station), value in values.items():
+        visits.setdefault(pid, {})[station] = value
+    return visits
+
+
+def _flatten_visits(visits):
+    return {(pid, station): value for pid, stations in visits.items()
+            for station, value in stations.items()}
+
+
+def _patient_fields(payload):
+    options = dict(payload["rules"])
+    options["predecessors"] = frozenset(tuple(edge) for edge in options["predecessors"])
+    rules = PatientRouteRules(**options)
+    patients = tuple(V11Arrival(**p, rules=rules) for p in payload["arrivals"])
+    return dict(arrivals=patients, service_minutes=_flatten_visits(payload["service_minutes"]),
+                seed=payload["seed"], rules=rules)
 
 
 def generate_v11_day_inputs(
     config: Model1Config, seed: int, rules: PatientRouteRules = PatientRouteRules()
 ) -> V11DayInputs:
     """Use the existing HPP centre with V1.1 package, sex, route and visit streams."""
-    if config.sex_probabilities != {"F": 0.5, "M": 0.5}:
-        raise ValueError("Stage 1 requires the specified 50:50 sex mix")
-    if set(config.station_capacities) != set(PUBLIC_ROUTE):
-        raise ValueError("Stage 1 requires all six examination stations")
+    _check_patient_config(config)
     prefix = f"model1/v1.1-stage1/{seed}"
     times = generate_arrival_times(config, Random(f"model1/arrival/{seed}"))
+    arrivals = _patient_plans(times, rules, prefix)
+
+    def service_stream(patient_id: str, station_id: str) -> Random:
+        return Random(f"{prefix}/{patient_id}/service/{station_id}")
+
+    durations = sample_visit_durations(config, arrivals, service_stream)
+    return V11DayInputs(arrivals, durations, seed, rules)
+
+
+def _check_patient_config(config: Model1Config) -> None:
+    if config.sex_probabilities != {"F": 0.5, "M": 0.5}:
+        raise ValueError("V1.1 requires the specified 50:50 sex mix")
+    if set(config.station_capacities) != set(PUBLIC_ROUTE):
+        raise ValueError("V1.1 requires all six examination stations")
+
+
+def _patient_plans(times, rules, prefix) -> tuple[V11Arrival, ...]:
     arrivals = []
     for rank, at in enumerate(times, start=1):
         pid = f"p{rank}"
@@ -183,9 +218,4 @@ def generate_v11_day_inputs(
         package = rules.package(xr < rules.xr_probability, us < rules.us_probability)
         route = _draw_route(package, rules.mode, Random(f"{prefix}/{pid}/route"))
         arrivals.append(V11Arrival(pid, rank, at, xr, us, sex, rules, route))
-
-    def service_stream(patient_id: str, station_id: str) -> Random:
-        return Random(f"{prefix}/{patient_id}/service/{station_id}")
-
-    durations = sample_visit_durations(config, arrivals, service_stream)
-    return V11DayInputs(tuple(arrivals), durations, seed, rules)
+    return tuple(arrivals)
