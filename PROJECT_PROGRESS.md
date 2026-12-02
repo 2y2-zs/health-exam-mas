@@ -1,6 +1,6 @@
 # Project progress
 
-Updated 2026-12-02. The active development branch is `model1/v1.1`. [Research scope](docs/RESEARCH.md) · [Verification record](docs/VERIFICATION.md).
+Updated 2026-12-03. The active development branch is `model1/v1.1`. [Research scope](docs/RESEARCH.md) · [Verification record](docs/VERIFICATION.md).
 
 ## Completed
 
@@ -14,6 +14,8 @@ Updated 2026-12-02. The active development branch is `model1/v1.1`. [Research sc
 - Model 1 V1.1 Stage 1 implements matched patient marks, four packages and patient-specific R0/R1/R2 routes. [Stage 1 verification](docs/VERIFICATION.md#stage-1-development-check-2026-12-02).
 
 - Model 1 V1.1 Stage 2 implements matched A0/A1/A2 arrivals, station-specific Gamma quantiles and versioned replay. [Stage 2 verification](docs/VERIFICATION.md#stage-2-stochastic-input-checks-2026-12-02).
+
+- Model 1 V1.1 Stage 3 integrates directed T1 and uniform T0 travel with the shared Coordinator. The deterministic reference and versioned replay checks passed. [Stage 3 verification](docs/VERIFICATION.md#stage-3-spatial-checks-2026-12-03).
 
 ## In progress
 

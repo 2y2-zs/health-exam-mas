@@ -144,6 +144,15 @@ class MultiStationCoordinator:
         self.pending_arrivals.append(arrival)
         self._registered_arrival_ids.add(patient_id)
 
+    def _continued_travel_minutes(self, origin: str, destination: str) -> float:
+        try:
+            minutes = self._travel_times[origin, destination]
+        except KeyError as exc:
+            raise ValueError(f"Unknown directed travel route {origin!r} -> {destination!r}") from exc
+        if origin not in self.stations or not isfinite(minutes) or minutes < 0:
+            raise ValueError("Continued travel requires a station origin and finite nonnegative duration")
+        return minutes
+
     def register_travel(self, travel: ScheduledTravel) -> None:
         """Reserve a travel plan in the calendar without starting the trip."""
         patient = travel.patient
@@ -185,18 +194,7 @@ class MultiStationCoordinator:
                 "Travel destination is not eligible for patient"
             )
 
-        try:
-            duration = self._travel_times[
-                (travel.origin, travel.destination)
-            ]
-        except KeyError as exc:
-            raise ValueError("Unknown directed travel route") from exc
-
-        if duration <= 0:
-            raise ValueError(
-                "register_travel requires positive travel duration"
-            )
-
+        duration = self._continued_travel_minutes(travel.origin, travel.destination)
         if travel.ends_at != travel.started_at + duration:
             raise ValueError(
                 "Travel completion time does not match travel matrix"
@@ -259,17 +257,7 @@ class MultiStationCoordinator:
             )
 
         origin = patient.location
-        try:
-            duration = self._travel_times[(origin, destination)]
-        except KeyError as exc:
-            raise ValueError(
-                f"Unknown directed travel route {origin!r} -> "
-                f"{destination!r}"
-            ) from exc
-        if duration <= 0:
-            raise ValueError(
-                "start_next_travel requires positive travel duration"
-            )
+        duration = self._continued_travel_minutes(origin, destination)
 
         travel = ScheduledTravel(
             patient=patient,
@@ -379,14 +367,8 @@ class MultiStationCoordinator:
                     f"is not eligible for patient {patient_id!r}"
                 )
 
-            try:
-                duration = self._travel_times[
-                    (travel.origin, travel.destination)
-                ]
-            except KeyError as exc:
-                raise ValueError("Unknown directed travel route") from exc
-
-            if duration <= 0 or travel.ends_at != travel.started_at + duration:
+            duration = self._continued_travel_minutes(travel.origin, travel.destination)
+            if travel.ends_at != travel.started_at + duration:
                 raise ValueError(
                     f"Travel duration does not match matrix for {patient_id!r}"
                 )
@@ -1052,10 +1034,16 @@ class MultiStationCoordinator:
                     )
 
             self.commit_departures(finished)
+            immediate = False
             for patient in sorted(
                 continuing, key=lambda item: (item.patient_rank, item.patient_id)
             ):
-                self.start_next_travel(patient)
+                trip = self.start_next_travel(patient)
+                if trip.ends_at == self.env.now:
+                    immediate = True
+            if immediate:
+                # Finish zero-length continuations in phase 3 before merging queue entries.
+                ready.extend(self.commit_due_travels())
 
             self.commit_queue_entries(ready)
             self.dispatch_available_services()

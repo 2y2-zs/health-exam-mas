@@ -6,6 +6,8 @@ from math import isclose, isfinite
 
 import numpy as np
 
+from .model0 import ENTRY_LOCATION
+
 
 def require(condition, message):
     if not condition:
@@ -17,7 +19,7 @@ PHASE = {"SERVICE_END": 0, "RESOURCE_RELEASE": 1, "ARRIVAL": 2, "ARRIVAL_REJECTE
          "TRAVEL_END": 3, "DEPARTURE": 3, "QUEUE_ENTRY": 4, "SERVICE_START": 5}
 
 
-def commit_key(event, plan):
+def commit_key(event, plan, started_now):
     """Secondary order inside a timestamp. Dispatch is checked against the FCFS heap."""
     phase, kind = event.phase, event.event_type
     rank = (plan.patient_rank, plan.patient_id)
@@ -30,7 +32,7 @@ def commit_key(event, plan):
     if event.sim_time == plan.at:
         group = 2 if kind == "TRAVEL_END" else 1
     elif kind == "TRAVEL_END":
-        group = 0
+        group = 5 if event.patient_id in started_now else 0
     elif kind == "DEPARTURE":
         group = 3
     else:
@@ -57,13 +59,16 @@ def audit_calendar(records, cfg, plans):
             queued_minutes += dt * len(queues[s])
             area[s] += (min(horizon, time) - min(horizon, previous)) * busy[s]
         previous = time
+        started_now = set()
         last_key = ()
         for e in group:
             seq += 1
             kind, p, s = e.event_type, e.patient_id, e.station_id
             require(e.sequence_id == seq and e.phase == PHASE[kind],
                     f"I9: phase or sequence at event {seq}")
-            key = commit_key(e, plans[p])
+            if kind == "TRAVEL_START":
+                started_now.add(p)
+            key = commit_key(e, plans[p], started_now)
             require(key >= last_key, f"I9: simultaneous event order at {seq}")
             last_key = key
             if kind == "ARRIVAL":
@@ -92,7 +97,7 @@ def audit_calendar(records, cfg, plans):
     return area, queued_minutes, patient_minutes, present_at_cutoff
 
 
-def patient_metrics(events, plan, cfg, durations, station_minutes):
+def patient_metrics(events, plan, cfg, durations, station_minutes, travel_times):
     """Read one patient's raw subsequence in causal order without sorting."""
     package = plan.resolve_package(cfg)
     route = package.fixed_route
@@ -135,7 +140,8 @@ def patient_metrics(events, plan, cfg, durations, station_minutes):
                 all((e.visit_id, e.resource_token_or_server_id) ==
                     (entry.visit_id, entry.resource_token_or_server_id) for e in (start, finish, release)),
                 "I2/I8: visit or resource ownership")
-        leg = cfg.inter_station_travel_minutes if i else cfg.entry_travel_minutes
+        origin = route[i - 1] if i else ENTRY_LOCATION
+        leg = travel_times[origin, s]
         require(decide.sim_time == choice.sim_time == begin.sim_time == ready and
                 end.sim_time == ready + leg and entry.sim_time == end.sim_time <= start.sim_time,
                 "I5: travel or wait")
@@ -157,6 +163,8 @@ def patient_metrics(events, plan, cfg, durations, station_minutes):
 
 
 def analyse_day(records, cfg, inputs):
+    cfg = inputs.replay_config(cfg)
+    travel_times = inputs.travel_times(cfg)
     plans = {a.patient_id: a for a in inputs.arrivals}
     by_patient = defaultdict(list)
     for e in records:
@@ -173,7 +181,7 @@ def analyse_day(records, cfg, inputs):
             require(len(events) == 1 and events[0].event_type == "ARRIVAL_REJECTED"
                     and events[0].sim_time == plan.at, "I7: rejection lifecycle")
         else:
-            patients.append(patient_metrics(by_patient[p], plan, cfg, inputs.service_minutes, minutes))
+            patients.append(patient_metrics(by_patient[p], plan, cfg, inputs.service_minutes, minutes, travel_times))
     waits = [p["total_wait_min"] for p in patients]
     cycles = [p["cycle_min"] for p in patients]
     require(isclose(queue_area, sum(waits), abs_tol=1e-8) and

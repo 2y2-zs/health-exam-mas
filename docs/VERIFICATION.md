@@ -87,7 +87,7 @@ Eight trace-analysis tests and six runner integration tests passed. The analytic
 
 ## Model 1 V1.1 verification and experiment plan
 
-**Stage 1 patient/route and Stage 2 stochastic input checks completed on 2026-12-02.** The 90-day V1.0 results above remain associated with their recorded code revision. V1.1 evidence below covers software verification only. E2–E4 and RQ2 remain pending. The definitions and versioned rules are in [MODEL_SPEC.md](MODEL_SPEC.md#model-1-v11-proposed-fcfs-baseline). E1 and E2 are prerequisites for interpreting E3 and E4.
+**Stages 1–2 checked on 2026-12-02; Stage 3 spatial extension checked on 2026-12-03.** The 90-day V1.0 results above remain associated with their recorded code revision. V1.1 evidence below covers software verification only. Stage 3 supplies the single-patient reference for E2. The remaining E2 benchmarks, E3–E4 and RQ2 are pending. The definitions and versioned rules are in [MODEL_SPEC.md](MODEL_SPEC.md#model-1-v11-proposed-fcfs-baseline). E1 and E2 are prerequisites for interpreting E3 and E4.
 
 ### E1 — Specification and input verification
 
@@ -144,9 +144,30 @@ Run `python -m pytest -q -s -o pythonpath=src tests/test_model1*.py` from the re
 
 **Matching and replay.** At 35/hour and seed 7, all three profiles shared 317 patients, ordered quantiles, marks, packages, routes and visit inputs. Each profile's restored day reproduced its own full FCFS event sequence and passed the I1–I9 trace audit through drain. Changing only ECG CV retained every visit quantile and all other service durations. Route and uptake changes preserved shared visits. The Stage 1 seed-7 JSON and ordered event fingerprints matched the parent commit `8d6c073`; the V1.0 archived daily-row regression passed. These checks assess the software against its generating assumptions. Calibration to operational data remains open.
 
+#### Stage 3 spatial checks (2026-12-03)
+
+The [spatial tests](../tests/test_model1_spatial.py) checked all 36 labelled cells against a separate transcription of P11 Table 11, including all six zeros, BD→ECG = 0.47 and ECG→BD = 0.44 minutes. Checks covered malformed matrices, conflicting versions, the T0 switch and inconsistent stored legs. At 4 patients/hour, seed 9, the Stage 3 R0, R1 and R2 traces each passed I1–I9 through drain. Travel starts and ends were compared for every visit with the independently transcribed direct time. Each JSON replay reproduced the ordered trace.
+
+**Single-patient reference.** The production FCFS runner replayed a synthetic male, all-six-exam R0 plan from registration at minute 475. Each observed phase-3 travel interval and service release matched the hand timeline below within 1e−10 minutes. Queue entry and service start coincided at the end of each trip.
+
+| Destination | Travel start | Travel end / service start | Service release |
+| --- | ---: | ---: | ---: |
+| BD | 475.00 | 475.00 | 475.80 |
+| ECG | 475.80 | 476.27 | 479.27 |
+| IM | 479.27 | 479.40 | 480.65 |
+| OPH | 480.65 | 480.79 | 482.09 |
+| XR | 482.09 | 482.45 | 483.45 |
+| US | 483.45 | 483.85 | 491.17 |
+
+Observed totals were 14.67 min in service, 1.50 min travelling and zero waiting. The cycle was 16.17 min, with one patient present at cutoff, departure at minute 491.17 and clearance 11.17 min after cutoff. A separate core + US fixture travelled BD→ECG across cutoff (479.80–480.27), skipped XR, took the direct OPH→US leg (0.17 min) and drained. In the FCFS tie fixture an ECG service released at minute 61.47 when two BD transfers arrived. Both entered the queue before dispatch and the lower registration rank received the available slot. The same tie also passed with a synthetic zero-minute transfer.
+
+**Matching and regression.** The T0/T1 pair retained identical stochastic inputs. A0/A1/A2 and a change to US CV retained identical travel paths. Route and package changes altered paths only where the patient's ordered route changed. Both Stage 2 and Stage 3 rejected conflicting external centres, including on empty days. V1.0 reproduced its archived seed-7 daily row. Stage 1 retained its input/event fingerprints. The Stage 2 seed-7, 35/hour JSON and all 13,247 ordered events matched fingerprints captured at parent commit `8dd5cc7`.
+
+`python -m pytest -q -o pythonpath=src tests/test_model1*.py` gave **140 passed** (23 new, 117 existing). The targeted shared Coordinator checks gave **32 passed** (89 deselected) with `tests/test_model0_ab_coordinator.py -k '(register_travel or start_next_travel or commit_due_travels or phase5_dispatch_merges_same_time_arrival_and_continuation) and not run_coordinated'`. The two previously documented Native Model 0 diagnostics were outside these runs.
+
 ### E2 — Analytical benchmarks
 
-1. **One deterministic patient.** Use the actual V1.1 runner, all six exams, R0, registration at 475 min and service durations fixed at the station means with male US. In route order, total service is 14.67 min and the five directed legs sum to 1.50 min. Expect zero wait, cycle 16.17 min, final departure at 491.17, one remaining at H and clearance 11.17 min. Compare the full visit sequence and interval endpoints as well as the totals. These values are hand calculations for a synthetic fixture.
+1. **One deterministic patient.** Use the actual V1.1 runner, all six exams, R0, registration at 475 min and service durations fixed at the station means with male US. In route order, total service is 14.67 min and the five directed legs sum to 1.50 min. Expect zero wait, cycle 16.17 min, final departure at 491.17, one remaining at H and clearance 11.17 min. Compare the full visit sequence and interval endpoints as well as the totals. The [Stage 3 reference fixture](#stage-3-spatial-checks-2026-12-03) now supplies this evidence.
 2. **Isolated M/M/1 and M/M/2.** Bind one required exam, zero travel, HPP arrivals, exponential IID service (Gamma CV = 1) and c identical permanent ESUs to the production station selection, capacity grant, release and coordinator path. Use a benchmark observation horizon independent of the centre's 480-minute rule. Only the arrival window, input distributions and station registry are fixture settings. A second implementation of a queue cannot establish agreement of the production path. Use independent replications, discard a predeclared warm-up, integrate occupancy over a fixed measurement window and follow its arrival cohort until served. Keep arrivals on during measurement. Test warm-up/horizon sensitivity before interpreting residuals.
 3. **Theoretical targets.** For rates per minute with `ρ = λ/(cμ) < 1`, put `a = λ/μ`, `b = a^c / (c! (1−ρ))` and Erlang-C delay probability `C = b / (Σ[k=0..c−1] a^k/k! + b)`. Compare simulated wait with `Wq = C/(cμ−λ)`, queue length with `Lq = λWq`, cycle with `Wq + 1/μ` and utilisation with ρ. For (c, λ, μ) = (1, 0.5, 1) expect Wq = 1 min, Lq = 0.5 and utilisation = 0.5. For (2, 1, 1) expect Wq = 1/3 min, Lq = 1/3 and utilisation = 0.5. Report estimate, theory, deviation and replication CI. Predeclare numerical equivalence margins and precision before the benchmark; wide intervals imply inconclusive agreement. These formulas apply to the isolated stable queue. [Queueing formulas](https://allabur.web.upv.es/en/sheet-queueing.html)
 4. **Full-centre identities.** Over the empty-to-empty day, independently integrate patient population, station queue lengths and busy servers. Their integrals must equal summed patient cycles, summed visit waits and summed service durations, respectively. Check each patient's cycle decomposition and each station's busy minutes before plus after H against total service. At H, active patients must equal admissions through H minus departures through H. Test clipped intervals and hour boundaries with known events. State floating-point tolerances and retain the first discrepant interval or event.

@@ -180,6 +180,13 @@ class Stage2DayInputs(V11DayInputs):
         if any(not isfinite(x) or x <= 0 for x in self.service_minutes.values()):
             raise ValueError("Invalid stored service duration")
 
+    def replay_config(self, supplied: Model1Config | None) -> Model1Config:
+        if supplied is not None:
+            snapshot = CentreInputs.capture(supplied, dict(self.centre.station_cvs))
+            if snapshot != self.centre:
+                raise ValueError("External centre configuration conflicts with recorded inputs")
+        return self.centre.as_config()
+
     def _record(self):
         record = super()._record()
         for row, patient in zip(record["arrivals"], self.arrivals, strict=True):
@@ -190,7 +197,7 @@ class Stage2DayInputs(V11DayInputs):
         return record
 
     @classmethod
-    def _from_record(cls, payload):
+    def _from_record(cls, payload, **extensions):
         if payload["centre_version"] != CentreInputs.version:
             raise ValueError("Unknown centre configuration version")
         settings = dict(payload["centre"])
@@ -207,7 +214,7 @@ class Stage2DayInputs(V11DayInputs):
             raise ValueError("Stored package disagrees with patient marks")
         day = cls(**fields, centre=centre, profile=payload["profile"],
                   arrival_quantiles=tuple(payload["arrival_quantiles"]),
-                  service_quantiles=_flatten_visits(payload["service_quantiles"]))
+                  service_quantiles=_flatten_visits(payload["service_quantiles"]), **extensions)
         for patient in day.arrivals:
             package = patient.resolve_package(config)
             for station in package.required_tests:

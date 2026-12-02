@@ -157,6 +157,9 @@ class V11DayInputs(DayInputs):
             from .model1_stochastic import Stage2DayInputs
             if payload["schema_version"] == Stage2DayInputs.schema_version:
                 return Stage2DayInputs._from_record(payload)
+            from .model1_spatial import Stage3DayInputs
+            if payload["schema_version"] == Stage3DayInputs.schema_version:
+                return Stage3DayInputs._from_record(payload)
         raise ValueError("Unsupported V1.1 input schema")
 
     @classmethod

@@ -5,7 +5,7 @@ from math import isfinite
 
 import simpy
 
-from .model0 import ENTRY_LOCATION, EventLog, PatientAgent
+from .model0 import EventLog, PatientAgent
 from .model0_coordinator import MultiStationCoordinator, ScheduledArrival
 from .model0_station import CoordinatedStation
 from .model1_config import Model1Config
@@ -21,17 +21,16 @@ class Model1Patient(PatientAgent):
 
 
 def run_model1_fcfs(
-    config: Model1Config,
-    day_inputs: DayInputs,
+    config: Model1Config | None = None,
+    day_inputs: DayInputs | None = None,
     *,
     run_id: str = "MODEL1_FCFS",
 ) -> EventLog:
     """Replay a day in a fresh environment and return the append-order trace."""
-    if config.entry_travel_minutes != 0.0:
-        raise ValueError("Model 1 FCFS requires zero entry travel time")
-    inter_station = config.inter_station_travel_minutes
-    if not isfinite(inter_station) or inter_station <= 0.0:
-        raise ValueError("Inter-station travel time must be finite and positive")
+    if day_inputs is None:
+        raise ValueError("A recorded day is required")
+    config = day_inputs.replay_config(config)
+    travel_times = day_inputs.travel_times(config)
 
     env = simpy.Environment()
     log = EventLog(run_id)
@@ -44,15 +43,6 @@ def run_model1_fcfs(
         )
         for station_id, capacity in config.station_capacities.items()
     }
-    travel_times = {
-        (origin, destination): inter_station
-        for origin in stations
-        for destination in stations
-        if origin != destination
-    }
-    travel_times.update(
-        {(ENTRY_LOCATION, station): config.entry_travel_minutes for station in stations}
-    )
     coordinator = MultiStationCoordinator(
         env,
         stations,

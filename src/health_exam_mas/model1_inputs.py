@@ -7,7 +7,7 @@ from random import Random
 from types import MappingProxyType
 from typing import Protocol
 
-from .model0 import PackageConfig
+from .model0 import ENTRY_LOCATION, PackageConfig
 from .model1_config import Model1Config
 
 
@@ -54,6 +54,23 @@ class DayInputs:
     def __post_init__(self) -> None:
         object.__setattr__(self, "arrivals", tuple(self.arrivals))
         object.__setattr__(self, "service_minutes", MappingProxyType(dict(self.service_minutes)))
+
+    def replay_config(self, supplied: Model1Config | None) -> Model1Config:
+        if supplied is None:
+            raise ValueError("Historical inputs require the original centre configuration")
+        return supplied
+
+    def travel_times(self, config: Model1Config) -> dict[tuple[str, str], float]:
+        """The historical uniform travel model, including the entry leg."""
+        if config.entry_travel_minutes != 0.0:
+            raise ValueError("Model 1 FCFS requires zero entry travel time")
+        minutes = config.inter_station_travel_minutes
+        if not isfinite(minutes) or minutes <= 0:
+            raise ValueError("Inter-station travel time must be finite and positive")
+        stations = config.station_capacities
+        times = {(a, b): minutes for a in stations for b in stations if a != b}
+        times.update({(ENTRY_LOCATION, s): 0.0 for s in stations})
+        return times
 
 
 def generate_arrival_times(config: Model1Config, rng: Random) -> list[float]:
