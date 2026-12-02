@@ -94,8 +94,8 @@ def audit_calendar(records, cfg, plans):
 
 def patient_metrics(events, plan, cfg, durations, station_minutes):
     """Read one patient's raw subsequence in causal order without sorting."""
-    route = cfg.packages[plan.package_name].fixed_route
-    package = cfg.packages[plan.package_name]
+    package = plan.resolve_package(cfg)
+    route = package.fixed_route
     position = 0
     state = None
 

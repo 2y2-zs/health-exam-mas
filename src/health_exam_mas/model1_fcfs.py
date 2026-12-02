@@ -1,5 +1,6 @@
 """Run one Model 1 day using the coordinated FCFS baseline."""
 
+from dataclasses import dataclass
 from math import isfinite
 
 import simpy
@@ -9,6 +10,14 @@ from .model0_coordinator import MultiStationCoordinator, ScheduledArrival
 from .model0_station import CoordinatedStation
 from .model1_config import Model1Config
 from .model1_inputs import DayInputs
+
+
+@dataclass(kw_only=True)
+class Model1Patient(PatientAgent):
+    """Registration attributes alongside the inherited live visit state."""
+
+    registered_at: float
+    sex: str
 
 
 def run_model1_fcfs(
@@ -53,12 +62,11 @@ def run_model1_fcfs(
     )
 
     for arrival in day_inputs.arrivals:
-        try:
-            package = config.packages[arrival.package_name]
-        except KeyError as exc:
-            raise ValueError(f"Unknown package: {arrival.package_name!r}") from exc
-
-        patient = PatientAgent(arrival.patient_id, arrival.patient_rank, package)
+        package = arrival.resolve_package(config)
+        patient = Model1Patient(
+            arrival.patient_id, arrival.patient_rank, package,
+            registered_at=arrival.at, sex=arrival.sex,
+        )
         coordinator.register_arrival(ScheduledArrival(at=arrival.at, patient=patient))
         if arrival.at <= config.admission_horizon_minutes:
             for station_id in sorted(package.required_tests):

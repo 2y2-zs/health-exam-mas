@@ -87,7 +87,7 @@ Eight trace-analysis tests and six runner integration tests passed. The analytic
 
 ## Model 1 V1.1 verification and experiment plan
 
-**Status: proposed, unimplemented and unverified.** The 90-day V1.0 results above remain associated with their recorded code revision. No V1.1 run or policy effect is reported. The definitions and versioned rules are in [MODEL_SPEC.md](MODEL_SPEC.md#model-1-v11-proposed-fcfs-baseline). E1 and E2 are prerequisites for interpreting E3 and E4.
+**Stage 1 patient and route checks completed on 2026-12-02.** The 90-day V1.0 results above remain associated with their recorded code revision. V1.1 evidence below covers software verification only. E2–E4 and RQ2 remain pending. The definitions and versioned rules are in [MODEL_SPEC.md](MODEL_SPEC.md#model-1-v11-proposed-fcfs-baseline). E1 and E2 are prerequisites for interpreting E3 and E4.
 
 ### E1 — Specification and input verification
 
@@ -97,6 +97,14 @@ Eight trace-analysis tests and six runner integration tests passed. The analytic
 - Test all hourly intensity integrals, bin boundaries and A2's flat tail. For each profile and level check over independent replicates that total count mean and variance target `8d`, hourly counts target rate × bin length and conditional event positions transform to ordered uniforms under the integrated intensity. Within a profile, unconditional disjoint-bin counts should be consistent with independence. Exact equality is expected for shared N **across** paired profiles, not for counts **between** their hourly bins.
 - For each station and US sex stratum, check Gamma parameter conversion, positivity, mean and CV. Exercise unequal station CVs and a fixed uniform quantile. For stochastic frequency/moment checks specify sample sizes, tolerances or simultaneous uncertainty bands before running; record seeds, estimates and discrepancies. Exact arithmetic/input contracts and stochastic diagnostics require different checks.
 - Compare all 36 directed time entries against P11 Table 11, including the six zeros. Verify a reversed asymmetric pair (BD→ECG 0.47, ECG→BD 0.44), an optional-exam shortcut using its direct entry, and every realised leg against its logged duration. Check masked/reordered scenarios reuse the same per-patient/per-station marks. Check repeat serialisation/replay and scenario-order independence. For A0/A1/A2 at common demand and seed, compare IDs, count, marks, route, leg durations and service inputs exactly; replay should reproduce the ordered trace for each individual profile.
+
+#### Stage 1 development check (2026-12-02)
+
+Run `python -m pytest -q -o pythonpath=src tests/test_model1*.py`. Python 3.12.16, SimPy 4.1.2 and pytest 9.2.0 gave **75 passed** (28 Stage 1 cases and 47 existing Model 1 cases). The [Stage 1 tests](../tests/test_model1_v11.py) use synthetic precedence edges. They cover missing or unknown prerequisites, cycles, conflicts with BD-first or public order, and routes with missing, repeated or extra exams. All three route modes replayed the same ordered trace after regenerating or restoring the inputs. Each mode passed the existing raw I1–I9 audit with nonempty precedence constraints. A simultaneous-arrival fixture exercised FCFS rank ties at the inclusive cutoff, a late rejection and complete drain. An empty day produced no events.
+
+The input-only diagnostics used the default HPP at 35/hour. For seeds 0–15, the 4,519 registrations yielded 1,393 core, 2,011 XR only, 474 US only and 641 with both optional exams. XR occurred in 2,652 registrations and US in 1,115. The F mark occurred 2,247 times. Conditional mean US needs were 11.3784 minutes (F, n=535) and 7.4299 minutes (M, n=580). Each deviation was within the prespecified five theoretical standard errors of its target. On core-only inputs for seeds 0–7 (2,311 registrations), all six R1 suffixes and all 24 R2 permutations occurred; counts per ordering ranged from 372 to 406 and 80 to 115 respectively, within the same binomial tolerance. These are generator diagnostics for project assumptions.
+
+At seed 7, switching route modes preserved every service draw. Changing uptake to XR=0 and US=1 preserved marks, registration times and all shared visit draws. A separate V1.0 replay at 35/hour, seed 7 reproduced the archived daily row, including 285 admissions, 20 remaining at cutoff and 36.737621 minutes to clear. Comparing the Stage 1 branch with its base `43fe1f0` yielded identical V1.0 registration records, 1,373 service inputs and all 11,839 ordered event records. Historical Native Model 0 diagnostics are recorded above and were outside this run.
 
 ### E2 — Analytical benchmarks
 

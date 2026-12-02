@@ -1,6 +1,6 @@
 # Project progress
 
-Updated 2026-12-01. The active development branch is `model1/v1.0`. [Research scope](docs/RESEARCH.md) · [Verification record](docs/VERIFICATION.md).
+Updated 2026-12-02. The active development branch is `model1/v1.1`. [Research scope](docs/RESEARCH.md) · [Verification record](docs/VERIFICATION.md).
 
 ## Completed
 
@@ -10,6 +10,8 @@ Updated 2026-12-01. The active development branch is `model1/v1.0`. [Research sc
 - [The Model 1 FCFS runner](src/health_exam_mas/model1_fcfs.py) connects the six stations and a `DayInputs` plan to the coordinated simulation. Development checks cover a deterministic six-station case, replay of one generated day, and cutoff and drain at 20, 35 and 45 arrivals/hour with seeds 7 and 19.
 
 - Model 1 FCFS baseline analysis is complete for the 90 specified stochastic days. Applicable I1–I9 checks passed on all runs. [Daily metrics and summary statistics](experiments/model1_fcfs/) · [Definitions and verification](docs/VERIFICATION.md#model-1-fcfs-baseline-experiment).
+
+- Model 1 V1.1 Stage 1 implements matched patient marks, four packages and patient-specific R0/R1/R2 routes. [Stage 1 verification](docs/VERIFICATION.md#stage-1-development-check-2026-12-02).
 
 ## In progress
 

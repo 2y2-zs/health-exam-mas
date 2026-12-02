@@ -1,12 +1,30 @@
 """Generate exogenous inputs for a Model 1 run."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from math import fsum, isclose, isfinite
 from random import Random
 from types import MappingProxyType
+from typing import Protocol
 
+from .model0 import PackageConfig
 from .model1_config import Model1Config
+
+
+class PatientPlan(Protocol):
+    """Registration and exam information available before dispatch."""
+
+    @property
+    def patient_id(self) -> str: ...
+    @property
+    def patient_rank(self) -> int: ...
+    @property
+    def at(self) -> float: ...
+    @property
+    def sex(self) -> str: ...
+    @property
+    def package_name(self) -> str: ...
+    def resolve_package(self, config: Model1Config) -> PackageConfig: ...
 
 
 @dataclass(frozen=True)
@@ -19,12 +37,18 @@ class ArrivalInput:
     package_name: str
     sex: str
 
+    def resolve_package(self, config: Model1Config) -> PackageConfig:
+        try:
+            return config.packages[self.package_name]
+        except KeyError as exc:
+            raise ValueError(f"Unknown package: {self.package_name!r}") from exc
+
 
 @dataclass(frozen=True)
 class DayInputs:
     """Reusable arrivals and service durations for one simulation day."""
 
-    arrivals: tuple[ArrivalInput, ...]
+    arrivals: tuple[PatientPlan, ...]
     service_minutes: Mapping[tuple[str, str], float]
 
     def __post_init__(self) -> None:
@@ -99,8 +123,17 @@ def generate_patient_arrivals(
 
 def generate_service_durations(
     config: Model1Config,
-    arrivals: Iterable[ArrivalInput],
+    arrivals: Iterable[PatientPlan],
     rng: Random,
+) -> dict[tuple[str, str], float]:
+    """Preserve the sequential V1.0 service stream and visit order."""
+    return sample_visit_durations(config, arrivals, lambda patient_id, station_id: rng)
+
+
+def sample_visit_durations(
+    config: Model1Config,
+    arrivals: Iterable[PatientPlan],
+    visit_rng: Callable[[str, str], Random],
 ) -> dict[tuple[str, str], float]:
     """Sample one Gamma service need per required patient-station visit, in minutes."""
     cv = config.service_cv
@@ -120,10 +153,7 @@ def generate_service_durations(
         if patient.patient_id in seen_ids:
             raise ValueError(f"Duplicate patient ID: {patient.patient_id!r}")
         seen_ids.add(patient.patient_id)
-        if patient.package_name not in config.packages:
-            raise ValueError(f"Unknown package: {patient.package_name!r}")
-
-        package = config.packages[patient.package_name]
+        package = patient.resolve_package(config)
         for station_id in sorted(package.required_tests):
             if station_id not in config.station_capacities:
                 raise ValueError(f"Unconfigured station: {station_id!r}")
@@ -142,7 +172,8 @@ def generate_service_durations(
 
     durations: dict[tuple[str, str], float] = {}
     for visit, scale in scales.items():
-        minutes = rng.gammavariate(shape, scale)
+        source = visit_rng(*visit)
+        minutes = source.gammavariate(shape, scale)
         if not isfinite(minutes) or minutes <= 0.0:
             raise RuntimeError(f"Invalid sampled service duration for {visit!r}: {minutes!r}")
         durations[visit] = minutes
