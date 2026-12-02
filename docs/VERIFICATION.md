@@ -84,3 +84,49 @@ The [trace audit](../src/health_exam_mas/model1_analysis.py) checks I1–I9 agai
 **Reproduction.** From the repository root, run `python experiments/model1_fcfs/run.py` with the project dependencies. Outputs are [patient measurements](../experiments/model1_fcfs/patients.csv), [daily results](../experiments/model1_fcfs/daily.csv) and [summary statistics](../experiments/model1_fcfs/summary.csv). The recorded run used Python 3.12 and SimPy 4.1.2. A replay reproduced all three CSV files byte for byte. Checks against all six previous verification rows matched at the recorded precision. Independent aggregation of the patient CSV reproduced the 90 daily patient summaries, and a separate Student t calculation reproduced all 39 summary rows.
 
 Eight trace-analysis tests and six runner integration tests passed. The analytical fixture covers an FCFS tie with positive waiting, unequal patient waits, a service straddling cutoff, an exact-cutoff departure, a late rejection and early clearance. Mutated traces exercise the checker. Run `python -m pytest -q -o pythonpath=src tests/test_model1_analysis.py tests/test_model1_fcfs.py` to repeat them.
+
+## Model 1 V1.1 verification and experiment plan
+
+**Status: proposed, unimplemented and unverified.** The 90-day V1.0 results above remain associated with their recorded code revision. No V1.1 run or policy effect is reported. The definitions and versioned rules are in [MODEL_SPEC.md](MODEL_SPEC.md#model-1-v11-proposed-fcfs-baseline). E1 and E2 are prerequisites for interpreting E3 and E4.
+
+### E1 — Specification and input verification
+
+- Apply I1–I9 to raw V1.1 traces. Verify actual-route eligibility and B0 agreement at each recommendation, per-visit ownership and durations, station FCFS ordering at ties, work conservation, timestamps and phases, inclusive admission cutoff and complete drain. Exercise exact-H and after-H attempts, an empty day, and concurrent arrivals, releases and travel completions. A zero-time entry leg must preserve same-time causal order.
+- Check the four distinct required sets and their probability mass. Use deterministic threshold cases plus independent-day samples to check the package frequencies, XR and US marginals, sex mix and conditional US means against their generating specification. Verify rank/ID stability and exclusion of optional exams absent from the assigned package.
+- Check R0's filtered sequence, R1's first BD and random eligible suffix, and R2's eligibility from the first draw. With an empty graph test a small package against enumerated permutation probabilities. Use synthetic predecessor fixtures to exercise a forbidden next visit, a cycle and an R1/BD conflict. Label these software fixtures separately from clinical assumptions.
+- Test all hourly intensity integrals, bin boundaries and A2's flat tail. For each profile and level check over independent replicates that total count mean and variance target `8d`, hourly counts target rate × bin length and conditional event positions transform to ordered uniforms under the integrated intensity. Within a profile, unconditional disjoint-bin counts should be consistent with independence. Exact equality is expected for shared N **across** paired profiles, not for counts **between** their hourly bins.
+- For each station and US sex stratum, check Gamma parameter conversion, positivity, mean and CV. Exercise unequal station CVs and a fixed uniform quantile. For stochastic frequency/moment checks specify sample sizes, tolerances or simultaneous uncertainty bands before running; record seeds, estimates and discrepancies. Exact arithmetic/input contracts and stochastic diagnostics require different checks.
+- Compare all 36 directed time entries against P11 Table 11, including the six zeros. Verify a reversed asymmetric pair (BD→ECG 0.47, ECG→BD 0.44), an optional-exam shortcut using its direct entry, and every realised leg against its logged duration. Check masked/reordered scenarios reuse the same per-patient/per-station marks. Check repeat serialisation/replay and scenario-order independence. For A0/A1/A2 at common demand and seed, compare IDs, count, marks, route, leg durations and service inputs exactly; replay should reproduce the ordered trace for each individual profile.
+
+### E2 — Analytical benchmarks
+
+1. **One deterministic patient.** Use the actual V1.1 runner, all six exams, R0, registration at 475 min and service durations fixed at the station means with male US. In route order, total service is 14.67 min and the five directed legs sum to 1.50 min. Expect zero wait, cycle 16.17 min, final departure at 491.17, one remaining at H and clearance 11.17 min. Compare the full visit sequence and interval endpoints as well as the totals. These values are hand calculations for a synthetic fixture.
+2. **Isolated M/M/1 and M/M/2.** Bind one required exam, zero travel, HPP arrivals, exponential IID service (Gamma CV = 1) and c identical permanent ESUs to the production station selection, capacity grant, release and coordinator path. Use a benchmark observation horizon independent of the centre's 480-minute rule. Only the arrival window, input distributions and station registry are fixture settings. A second implementation of a queue cannot establish agreement of the production path. Use independent replications, discard a predeclared warm-up, integrate occupancy over a fixed measurement window and follow its arrival cohort until served. Keep arrivals on during measurement. Test warm-up/horizon sensitivity before interpreting residuals.
+3. **Theoretical targets.** For rates per minute with `ρ = λ/(cμ) < 1`, put `a = λ/μ`, `b = a^c / (c! (1−ρ))` and Erlang-C delay probability `C = b / (Σ[k=0..c−1] a^k/k! + b)`. Compare simulated wait with `Wq = C/(cμ−λ)`, queue length with `Lq = λWq`, cycle with `Wq + 1/μ` and utilisation with ρ. For (c, λ, μ) = (1, 0.5, 1) expect Wq = 1 min, Lq = 0.5 and utilisation = 0.5. For (2, 1, 1) expect Wq = 1/3 min, Lq = 1/3 and utilisation = 0.5. Report estimate, theory, deviation and replication CI. Predeclare numerical equivalence margins and precision before the benchmark; wide intervals imply inconclusive agreement. These formulas apply to the isolated stable queue. [Queueing formulas](https://allabur.web.upv.es/en/sheet-queueing.html)
+4. **Full-centre identities.** Over the empty-to-empty day, independently integrate patient population, station queue lengths and busy servers. Their integrals must equal summed patient cycles, summed visit waits and summed service durations, respectively. Check each patient's cycle decomposition and each station's busy minutes before plus after H against total service. At H, active patients must equal admissions through H minus departures through H. Test clipped intervals and hour boundaries with known events. State floating-point tolerances and retain the first discrepant interval or event.
+
+### E3 — Exploratory FCFS baseline
+
+Cross A0 and A1 with 20, 35 and 45 patients/hour, giving **6 scenarios × 30 independent replicate days = 180 planned runs**. Use R1, B0, FCFS, the default package mix and capacities, station CVs of 0.2, directed P11 travel and H = 480 throughout. Match A0 and A1 within each demand/replicate. Record realised volume, input and configuration identifiers, seed, invariant results, patient/visit summaries and the daily outcomes before summarising scenarios.
+
+### E4 — Exploratory sensitivity analysis
+
+Use the E3 A1/35 reference run for each replicate. Independently change **one factor** per row and share the corresponding reference inputs. Each row has 30 planned days.
+
+| Scenario | Single change from A1/35/R1 |
+| --- | --- |
+| Arrival concentration | A2 with the same daily population and non-arrival inputs |
+| Common route | R0 |
+| Free legal route | R2 |
+| US uptake 50% | Keep XR at 60%. Under independent optional-exam marks, shares (core, XR only, US only, both) = (20, 30, 20, 30)% |
+| US uptake 75% | Keep XR at 60%. Shares in the same order = (10, 15, 30, 45)% |
+| Low variability | Set CV = 0.1 at all stations, retaining means |
+| High variability | Set CV = 0.4 at all stations, retaining means |
+| Uniform travel | Set every distinct inter-station leg to 1 min; retain zero entry travel |
+| Extra ECG capacity | Set ECG capacity to 3 ESUs |
+
+**9 additional scenarios × 30 = 270 planned runs.** Together E3 and E4 specify 450 exploratory scenario-days. The 30 A1/35 reference days are already counted in E3. For each contrast compute the change within replicate first and summarise the 30 paired differences. Label any estimates as FCFS scenario effects and record which fields changed. External calibration and RQ2 queue-policy comparisons remain separate future work.
+
+### Precision for a subsequent formal experiment
+
+Use exploratory between-day variance to plan a fixed formal replication count. For a scenario mean daily total wait, let pilot mean and sample SD be `m` and `s`; the proposed relative half-width target is `t_(0.975,n−1) s/√n ≤ 0.10 × |m|`. Start with the pilot estimates, solve iteratively for integer n and use the largest required n across scenarios that must share a matched design. Use fresh independent replicate IDs for the formal sample, keeping scenario pairs together. Report the achieved interval and precision alongside the planned value. Day-level t inference requires independent replications, finite variance and an adequately behaved sampling distribution. Inspect skew and outliers and expand the design if the approximation is inadequate. Relative precision is undefined at zero and unstable near zero; agree an operationally meaningful absolute half-width in minutes before formal sampling in those cases. For a paired contrast plan using the SD of within-pair differences and a predeclared absolute precision if the contrast can be near zero. The 10% target applies to the primary mean, not every secondary outcome or simultaneous comparison.
