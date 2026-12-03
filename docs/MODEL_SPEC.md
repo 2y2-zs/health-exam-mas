@@ -41,7 +41,7 @@ Evidence labels distinguish **published case values**, **literature mechanisms**
 | V11-08 | Boundary and behaviour | Arrival is registration completion. Accept through H = 480 inclusive, use zero entry travel, then drain. B0 accepts each eligible recommendation. | Fix the observed start of cycle time and count all work induced by the admitted cohort. | **Project choices:** SH-03, SH-06 and SH-08; P05 agent mechanism and P16 STRESS reporting do not supply a daily operating window or a compliance rate. | Verified through the shared runner, including Stage 3 travel across cutoff and complete drain. |
 | V11-09 | Station queue | Use the shared non-preemptive FCFS rule SH-04/05, including tie-breaks and immediate dispatch. | Keep queue discipline constant across route, demand and resource scenarios. | P13 simulation assumptions, FIFO; P04 §2.3 D3, station selection. Tie-breaks and six-phase ordering are **project choices**. | Exercised by Stage 1 through the shared runner. |
 | V11-10 | Matched inputs | Extend DayInputs with versioned patient marks, routes, directed travel legs and service needs; match admission counts and rank-specific marks across arrival profiles. | Isolate timing effects and allow reproducible replay without exposing future service draws to the scheduler. | P05 *Simulation runs* motivates **matched-input experiments**. Coupling and stream keys below are **project design choices**. | Stages 1–3 implemented. Stage 3 records the matrix and patient paths; replay checks the effective centre configuration. |
-| V11-11 | Outcomes | Use daily mean total waiting as primary; report the patient, station and system measures below. | Describe tails, subgroup differences and operating burden alongside the mean. | P14 §§2.2–2.3 and §5.1 distinguish station and patient waiting; P16 Tables 3–4 support transparent reporting. Windows and estimands are **project choices**. | Proposed |
+| V11-11 | Outcomes | Use daily mean total waiting as primary; report the patient, station and system measures below. | Describe tails, subgroup differences and operating burden alongside the mean. | P14 §§2.2–2.3 and §5.1 distinguish station and patient waiting; P16 Tables 3–4 support transparent reporting. Windows and estimands are **project choices**. | Implemented in Stage 4. Deterministic outcomes, full-day conservation and daily inference checked. |
 
 ## Agents and decision boundaries
 
@@ -207,6 +207,29 @@ Let `a_i` be registration completion, `d_i` departure, `q_ij` station queue entr
 | System | Remaining at cutoff = admissions minus departures after processing all events at H. Clearance = `max(0, last departure − H)`. Define daily **makespan** as last departure minus first admitted arrival (minutes). After-cutoff work = `∫[H,drain) B_j(t)dt` per station and summed over stations, in busy ESU-minutes. Split straddling services at H. Clearance is elapsed time; workload sums concurrent resource use. |
 
 Save each replicate's numerators, denominators and daily estimates. Average daily estimates with equal day weights within a scenario, including daily percentiles. Report sample SD and two-sided Student-t 95% intervals for the mean across independent days. For empty patient/visit groups mark the corresponding mean and P95 unavailable and report the number of contributing days. For an empty day define makespan, census, workload and clearance as zero. Use paired daily differences for matched scenario contrasts. All thresholds and sensitivity runs below concern software or scenario behaviour; clinical validity requires independent operating data.
+
+**Stage 4 analysis interface.** Supply raw append-order records and the same day inputs used for replay. Each result table is a list of row dictionaries suitable for JSON or CSV. The keys are scenario ID, replicate key, configuration SHA-256 and input SHA-256. The configuration digest covers the stochastic and spatial rules, excluding the seed and realised day. For versioned days the input digest covers the exact input JSON. V1.0 rich output needs the original centre and an explicit replicate key. The historical `analyse_day(records, cfg, inputs)` still returns its two original CSV projections.
+
+| Table | Row and estimand |
+| --- | --- |
+| `patients`, `visits` | One row per admitted patient or completed visit through drain. Registration is `arrival_min`. The patient row includes sex and ordered route; each visit retains entry, start, end and complete wait. |
+| `system`, `packages` | One system row or one row per package per day. Preserve counts, sums, means and the daily linear P95. Package differences describe waiting burden under different examination requirements. |
+| `stations` | One row per station. Busy ESU-minutes and queue patient-minutes are the numerators for operating utilisation and mean queue length. Available ESU-minutes and window minutes are the denominators. Full-day visits and wait statistics follow the admitted patients through drain. |
+| `hourly_stations` | Eight half-open hours plus `after_cutoff` per station. An entry exactly at H belongs to that last group. Waiting is assigned by queue-entry time even when service starts in a later bin. The after-cutoff exposure extends from H to the last departure if later. Its zero-length window has undefined utilisation and mean queue length. |
+| `intervals` | Positive-length half-open intervals with the completed bucket's patient census and each station's queue and busy counts. Include idle time from opening through the later of H and the last departure. Maxima use only states that persist for positive time. |
+
+```python
+from health_exam_mas.model1_analysis import analyse_performance
+from health_exam_mas.model1_replications import summarise_replications, paired_comparison
+
+tables = analyse_performance(log.records, day, scenario_id="A0-35-R1-T1")
+system_row = tables["system"][0]
+# reference_days and comparison_days contain one such row per replicate.
+summary = summarise_replications(reference_days, "p95_total_wait_min")
+contrast = paired_comparison(reference_days, comparison_days, "mean_total_wait_min")
+```
+
+Summarise one metric and stratum at a time, with equal weights for defined daily estimates. `n_days` is the number supplied and `n_contributing` is the denominator for the mean. SD and two-sided t intervals require two contributing days. Undefined values are `None` (JSON null). A half-width divided by the absolute mean is a fraction. For numerical zero, the default absolute threshold is `near_zero=1e-12` in the metric's units; callers may supply a substantive threshold before analysis. The operational precision target for formal experiments remains open. Pairing requires distinct scenarios, consistent metric and stratum, unique keys and identical key sets. The output retains comparison-minus-reference differences by key and their summary. A present pair with either estimate undefined contributes no difference. An entirely absent scenario cannot identify a sample; an empty patient day still supplies its labelled system row.
 
 ## Deferred behaviour and evaluation
 

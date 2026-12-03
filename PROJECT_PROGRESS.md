@@ -17,6 +17,8 @@ Updated 2026-12-03. The active development branch is `model1/v1.1`. [Research sc
 
 - Model 1 V1.1 Stage 3 integrates directed T1 and uniform T0 travel with the shared Coordinator. The deterministic reference and versioned replay checks passed. [Stage 3 verification](docs/VERIFICATION.md#stage-3-spatial-checks-2026-12-03).
 
+- Model 1 V1.1 Stage 4 implements patient, visit, package, station, hourly and system outcomes, plus daily and paired inference. The deterministic cases passed the full-centre conservation checks. [Stage 4 verification](docs/VERIFICATION.md#stage-4-performance-checks-2026-12-03).
+
 ## In progress
 
 - Prepare the Interim Poster and explain what is implemented versus planned. The official poster/video deadline is **2026-12-16 12:00** (PSP305 2026/27 Module Handbook, p. 4). [Poster materials](poster/README.md).

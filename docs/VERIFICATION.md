@@ -87,7 +87,7 @@ Eight trace-analysis tests and six runner integration tests passed. The analytic
 
 ## Model 1 V1.1 verification and experiment plan
 
-**Stages 1–2 checked on 2026-12-02; Stage 3 spatial extension checked on 2026-12-03.** The 90-day V1.0 results above remain associated with their recorded code revision. V1.1 evidence below covers software verification only. Stage 3 supplies the single-patient reference for E2. The remaining E2 benchmarks, E3–E4 and RQ2 are pending. The definitions and versioned rules are in [MODEL_SPEC.md](MODEL_SPEC.md#model-1-v11-proposed-fcfs-baseline). E1 and E2 are prerequisites for interpreting E3 and E4.
+**Stages 1–2 checked on 2026-12-02. Stage 3 spatial and Stage 4 performance checks completed on 2026-12-03.** The 90-day V1.0 results above remain associated with their recorded code revision. V1.1 evidence below covers software verification only. Stages 3–4 supply the E2 single-patient reference and full-centre conservation checks. The isolated steady-state benchmarks, E3–E4 and RQ2 remain pending. The definitions and versioned rules are in [MODEL_SPEC.md](MODEL_SPEC.md#model-1-v11-proposed-fcfs-baseline). E1 and E2 are prerequisites for interpreting E3 and E4.
 
 ### E1 — Specification and input verification
 
@@ -164,6 +164,22 @@ Observed totals were 14.67 min in service, 1.50 min travelling and zero waiting.
 **Matching and regression.** The T0/T1 pair retained identical stochastic inputs. A0/A1/A2 and a change to US CV retained identical travel paths. Route and package changes altered paths only where the patient's ordered route changed. Both Stage 2 and Stage 3 rejected conflicting external centres, including on empty days. V1.0 reproduced its archived seed-7 daily row. Stage 1 retained its input/event fingerprints. The Stage 2 seed-7, 35/hour JSON and all 13,247 ordered events matched fingerprints captured at parent commit `8dd5cc7`.
 
 `python -m pytest -q -o pythonpath=src tests/test_model1*.py` gave **140 passed** (23 new, 117 existing). The targeted shared Coordinator checks gave **32 passed** (89 deselected) with `tests/test_model0_ab_coordinator.py -k '(register_travel or start_next_travel or commit_due_travels or phase5_dispatch_merges_same_time_arrival_and_continuation) and not run_coordinated'`. The two previously documented Native Model 0 diagnostics were outside these runs.
+
+#### Stage 4 performance checks (2026-12-03)
+
+The [performance tests](../tests/test_model1_performance.py) use the production runner and the shared raw-order I1–I9 audit. The calendar integrates post-bucket census, waiting patients and busy servers over positive-length intervals. Separately, each patient's audited sequence supplies cycle, queue-entry/start and service start/end intervals. An endpoint sweep checks the three state counts on each interval, reporting the first differing field and time interval. Full-day integral comparisons use 1e−8 absolute and 1e−9 relative tolerance, and individual cycle decompositions use 1e−9 absolute and relative tolerance. Counts, identities and event ordering are exact. Hand-computed Stage 4 quantities use 1e−9 absolute and 1e−12 relative tolerance in the reported units.
+
+| Synthetic fixture | Population integral = summed cycles (patient-min) | Queue integral = summed waits (patient-min) | Busy integral = summed services (ESU-min) | Operating + after-cutoff ESU-min |
+| --- | ---: | ---: | ---: | ---: |
+| Stage 3 single patient, R0/T1, registration at 475 | 16.17 | 0.00 | 14.67 | 4.40 + 10.27 |
+| Five core patients at 59, three parallel BD servers | 56.05 | 14.60 | 37.75 | 37.75 + 0.00 |
+| Three core patients at 478, T0, ECG entries exactly at H | 32.95 | 4.30 | 19.65 | 3.00 + 16.65 |
+
+The single-patient cycle includes 1.50 min of travel and clearance was 11.17 min. In the five-patient fixture the persistent BD queue peaked at two. Its area was 2 patient-minutes in each of the first two hours. All five BD visits entered in hour one, including the two full 2-minute waits that ended in hour two. In the T0 cutoff fixture, all three ECG entries fell into the after-cutoff group, with mean wait 1.00 and P95 2.70 min. The centre cleared in 10.55 elapsed minutes while resources performed 16.65 ESU-minutes of after-cutoff work. Separate fixtures checked parallel services straddling H, a patient travelling at H, empty days, unvisited stations and empty package groups.
+
+For the hand sample of defined daily estimates 1, 2, 3, the observed mean was 2, sample SD 1 and t interval [−0.484138, 4.484138] (df=2, half-width 2.484138). A fourth undefined estimate was excluded. For within-key differences 2, 4, 6 and one undefined pair, the mean was 4, SD 2 and interval [−0.968275, 8.968275]. Checks also covered linear daily P95 before aggregation, near-zero means, insufficient days, reversed input order and rejection of incomplete or inconsistent pairs.
+
+`python -m pytest -q -o pythonpath=src tests/test_model1*.py` gave **157 passed** (17 new Stage 4 checks, 140 existing Model 1 checks). At 35/hour and seed 7, the V1.0 projection reproduced all 13 archived daily metric fields and all 285 patient rows at CSV precision. Its utilisation projection retains the historical summation order. The two historical Native Model 0 diagnostics were outside this selection.
 
 ### E2 — Analytical benchmarks
 

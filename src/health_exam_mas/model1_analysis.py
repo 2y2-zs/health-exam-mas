@@ -1,12 +1,15 @@
 """Audit a Model 1 event trace and measure the complete admitted cohort."""
+import json
 from collections import defaultdict
+from hashlib import sha256
 from heapq import heappop, heappush
 from itertools import groupby
-from math import isclose, isfinite
+from math import ceil, isclose, isfinite
 
 import numpy as np
 
 from .model0 import ENTRY_LOCATION
+from .model1_v11 import V11DayInputs
 
 
 def require(condition, message):
@@ -40,24 +43,28 @@ def commit_key(event, plan, started_now):
     return (phase, group, *rank)
 
 
-def audit_calendar(records, cfg, plans):
+def audit_calendar(records, cfg, plans, observation_end):
     """Check raw timestamp buckets, FCFS selection, occupancy and centre accounting."""
     horizon = cfg.admission_horizon_minutes
     capacities = cfg.station_capacities
     queues = {s: [] for s in capacities}
     busy = dict.fromkeys(capacities, 0)
-    area = dict.fromkeys(capacities, 0.)
-    queued_minutes = patient_minutes = 0.
+    intervals = []
     inside = set()
     present_at_cutoff = seq = 0
     previous = 0.
+
+    def record_interval(start, end):
+        if end > start:
+            interval = dict(start_min=start, end_min=end, patients_in_centre=len(inside))
+            for station in capacities:
+                interval[f"queue_{station}"] = len(queues[station])
+                interval[f"busy_{station}"] = busy[station]
+            intervals.append(interval)
+
     for time, group in groupby(records, key=lambda e: e.sim_time):
         require(isfinite(time) and time >= previous, "I9: event clock")
-        dt = time - previous
-        patient_minutes += dt * len(inside)
-        for s in capacities:
-            queued_minutes += dt * len(queues[s])
-            area[s] += (min(horizon, time) - min(horizon, previous)) * busy[s]
+        record_interval(previous, min(time, observation_end))
         previous = time
         started_now = set()
         last_key = ()
@@ -94,10 +101,11 @@ def audit_calendar(records, cfg, plans):
         if time <= horizon:
             present_at_cutoff = len(inside)
     require(not inside and not any(busy.values()) and not any(queues.values()), "I7: incomplete drain")
-    return area, queued_minutes, patient_minutes, present_at_cutoff
+    record_interval(previous, observation_end)
+    return intervals, present_at_cutoff
 
 
-def patient_metrics(events, plan, cfg, durations, station_minutes, travel_times):
+def patient_metrics(events, plan, cfg, durations, visits, travel_times):
     """Read one patient's raw subsequence in causal order without sorting."""
     package = plan.resolve_package(cfg)
     route = package.fixed_route
@@ -150,50 +158,238 @@ def patient_metrics(events, plan, cfg, durations, station_minutes, travel_times)
         travel += end.sim_time - begin.sim_time
         waiting += start.sim_time - entry.sim_time
         service += finish.sim_time - start.sim_time
-        station_minutes[s] += max(0., min(finish.sim_time, cfg.admission_horizon_minutes) - start.sim_time)
+        visits.append(dict(patient_id=plan.patient_id, visit_id=entry.visit_id, station_id=s,
+                           queue_entry_min=entry.sim_time, service_start_min=start.sim_time,
+                           service_end_min=finish.sim_time, station_wait_min=start.sim_time-entry.sim_time))
         ready = release.sim_time
     departure = take("DEPARTURE", "FINISHED").sim_time
     require(completed == package.required_tests and position == len(events) and departure == ready,
             "I3/I7/I8: completion or post-departure activity")
     cycle = departure - arrival
-    require(isclose(cycle, waiting + service + travel, abs_tol=1e-9), "cycle decomposition")
+    require(isclose(cycle, waiting + service + travel, abs_tol=1e-9, rel_tol=1e-9),
+            f"Cycle decomposition for {plan.patient_id} at {departure}")
     return dict(patient_id=plan.patient_id, package=plan.package_name, arrival_min=arrival,
                 departure_min=departure, total_wait_min=waiting, cycle_min=cycle,
-                service_min=service, travel_min=travel)
+                service_min=service, travel_min=travel, sex=plan.sex, planned_route=route)
 
 
-def analyse_day(records, cfg, inputs):
-    cfg = inputs.replay_config(cfg)
+def _cohort(patients):
+    waits = [p["total_wait_min"] for p in patients]
+    result = dict(patient_count=len(waits), p95_total_wait_min=_p95(waits))
+    for source, name in (("total_wait_min", "total_wait_min"), ("cycle_min", "cycle_min"),
+                         ("service_min", "total_service_min"), ("travel_min", "total_travel_min")):
+        values = [p[source] for p in patients]
+        result[f"sum_{name}"] = sum(values)
+        result[f"mean_{name}"] = float(np.mean(values)) if values else None
+    return result
+
+
+def _p95(values):
+    return float(np.percentile(values, 95, method="linear")) if values else None
+
+
+def _visit_waits(waits):
+    return dict(queue_entries=len(waits), sum_station_wait_min=sum(waits),
+                mean_station_wait_min=float(np.mean(waits)) if waits else None,
+                p95_station_wait_min=_p95(waits))
+
+
+def _window(start, end, capacity):
+    return dict(start_min=start, end_min=end, window_min=end-start,
+                available_esu_min=capacity*(end-start), busy_esu_min=0.,
+                queue_patient_min=0., max_queue_length=0)
+
+
+def _integrate(window, dt, queue, busy):
+    if dt > 0:
+        window["busy_esu_min"] += dt * busy
+        window["queue_patient_min"] += dt * queue
+        window["max_queue_length"] = max(window["max_queue_length"], queue)
+
+
+def _averages(window):
+    length = window["window_min"]
+    window["utilisation_pct"] = 100 * window["busy_esu_min"] / window["available_esu_min"] if length else None
+    window["mean_queue_length"] = window["queue_patient_min"] / length if length else None
+
+
+def _check_area(actual, expected, label):
+    require(isclose(actual, expected, abs_tol=1e-8, rel_tol=1e-9),
+            f"{label}: integrated {actual!r}, interval sum {expected!r}")
+
+
+def _station_metrics(station, cap, horizon, end, intervals, visits):
+    """Integrate post-bucket states; compare with independently reconstructed visits."""
+    daily = _window(0., horizon, cap)
+    periods = [_window(i*60., min((i+1)*60., horizon), cap) for i in range(ceil(horizon/60))]
+    after = _window(horizon, end, cap)
+    periods.append(after)
+    for row in intervals:
+        start, stop = row["start_min"], row["end_min"]
+        queue, busy = row[f"queue_{station}"], row[f"busy_{station}"]
+        _integrate(daily, min(stop, horizon) - min(start, horizon), queue, busy)
+        while start < stop:
+            i = int(start//60) if start < horizon else len(periods)-1
+            next_boundary = min(stop, periods[i]["end_min"])
+            _integrate(periods[i], next_boundary-start, queue, busy)
+            start = next_boundary
+
+    waits = [v["station_wait_min"] for v in visits]
+    service = sum(v["service_end_min"] - v["service_start_min"] for v in visits)
+    # Preserve V1.0's patient-order addition for its historical CSV projection.
+    busy_open = 0.
+    for visit in visits:
+        busy_open += max(0., min(visit["service_end_min"], horizon) - visit["service_start_min"])
+    busy_all = daily["busy_esu_min"] + after["busy_esu_min"]
+    queue_all = daily["queue_patient_min"] + after["queue_patient_min"]
+    _check_area(busy_all, service, f"{station} full-day busy ESU-minutes")
+    _check_area(daily["busy_esu_min"], busy_open, f"{station} operating busy ESU-minutes")
+    _check_area(after["busy_esu_min"], service - busy_open, f"{station} after-cutoff busy ESU-minutes")
+    _check_area(queue_all, sum(waits), f"{station} full-day queue patient-minutes")
+    daily.update(station_id=station, capacity=cap, completed_visits=len(visits), visit_operating_busy_esu_min=busy_open,
+                 after_cutoff_busy_esu_min=after["busy_esu_min"], full_busy_esu_min=busy_all,
+                 full_queue_patient_min=queue_all, **_visit_waits(waits))
+    _averages(daily)
+
+    by_period = defaultdict(list)
+    for visit in visits:
+        at = visit["queue_entry_min"]
+        i = int(at//60) if at < horizon else len(periods)-1
+        by_period[i].append(visit["station_wait_min"])
+    for i, window in enumerate(periods):
+        window.update(station_id=station, period="after_cutoff" if window is after else f"hour_{i+1}",
+                      **_visit_waits(by_period[i]))
+        _averages(window)
+    return daily, periods
+
+
+def _check_state_series(intervals, patients, visits, stations):
+    """Reconstruct half-open occupations from visit and patient endpoints."""
+    changes = defaultdict(lambda: defaultdict(int))
+
+    def occupy(field, start, stop):
+        if start < stop:
+            changes[start][field] += 1
+            changes[stop][field] -= 1
+
+    for p in patients:
+        occupy("patients_in_centre", p["arrival_min"], p["departure_min"])
+    for v in visits:
+        station = v["station_id"]
+        occupy(f"queue_{station}", v["queue_entry_min"], v["service_start_min"])
+        occupy(f"busy_{station}", v["service_start_min"], v["service_end_min"])
+    state = {"patients_in_centre": 0}
+    for station in stations:
+        state[f"busy_{station}"] = state[f"queue_{station}"] = 0
+    for row in intervals:
+        start = row["start_min"]
+        for field, delta in changes.get(start, {}).items():
+            state[field] += delta
+        for field, expected in state.items():
+            if row[field] != expected:
+                raise ValueError(f"{field} on [{start}, {row['end_min']}): "
+                                 f"event state {row[field]}, interval reconstruction {expected}")
+
+
+def _daily_tables(records, cfg, inputs):
     travel_times = inputs.travel_times(cfg)
+    records = tuple(records)
     plans = {a.patient_id: a for a in inputs.arrivals}
     by_patient = defaultdict(list)
     for e in records:
         by_patient[e.patient_id].append(e)
     require(by_patient.keys() == plans.keys() and len(plans) == len(inputs.arrivals),
             "I7: arrival population mismatch")
-    area, queue_area, centre_area, remaining = audit_calendar(records, cfg, plans)
     horizon = cfg.admission_horizon_minutes
-    minutes = dict.fromkeys(cfg.station_capacities, 0.)
-    patients = []
+    last = max((e.sim_time for e in records if e.event_type == "DEPARTURE"), default=0.)
+    end = max(horizon, last)
+    intervals, remaining = audit_calendar(records, cfg, plans, end)
+    patients, visits = [], []
     for p, plan in plans.items():
         if plan.at > horizon:
             events = by_patient[p]
             require(len(events) == 1 and events[0].event_type == "ARRIVAL_REJECTED"
                     and events[0].sim_time == plan.at, "I7: rejection lifecycle")
         else:
-            patients.append(patient_metrics(by_patient[p], plan, cfg, inputs.service_minutes, minutes, travel_times))
-    waits = [p["total_wait_min"] for p in patients]
-    cycles = [p["cycle_min"] for p in patients]
-    require(isclose(queue_area, sum(waits), abs_tol=1e-8) and
-            isclose(centre_area, sum(cycles), abs_tol=1e-8), "queue or population area mismatch")
+            patients.append(patient_metrics(by_patient[p], plan, cfg, inputs.service_minutes, visits, travel_times))
     require(remaining == sum(p["departure_min"] > horizon for p in patients), "cutoff census mismatch")
-    last = max((p["departure_min"] for p in patients), default=0.)
-    day = dict(admitted=len(patients), released_visits=sum(e.event_type == "RESOURCE_RELEASE" for e in records),
-               mean_total_wait_min=np.mean(waits) if waits else None,
-               mean_cycle_min=np.mean(cycles) if cycles else None,
-               p95_total_wait_min=np.percentile(waits, 95, method="linear") if waits else None,
-               patients_remaining_at_cutoff=remaining, clearance_min=max(0., last-horizon))
-    for s, cap in cfg.station_capacities.items():
-        require(isclose(minutes[s], area[s], abs_tol=1e-8), f"{s}: busy interval area mismatch")
-        day[f"util_{s}_pct"] = 100 * minutes[s] / (cap*horizon)
-    return day, patients
+    _check_state_series(intervals, patients, visits, cfg.station_capacities)
+    area = sum((r["end_min"] - r["start_min"])*r["patients_in_centre"] for r in intervals)
+    cohort = _cohort(patients)
+    _check_area(area, cohort["sum_cycle_min"], "System population patient-minutes")
+    per_station = defaultdict(list)
+    for visit in visits:
+        per_station[visit["station_id"]].append(visit)
+    stations, hourly = [], []
+    for station, cap in cfg.station_capacities.items():
+        daily, periods = _station_metrics(station, cap, horizon, end, intervals, per_station[station])
+        stations.append(daily)
+        hourly.extend(periods)
+    _check_area(sum(s["full_queue_patient_min"] for s in stations), cohort["sum_total_wait_min"],
+                "System queue patient-minutes")
+    _check_area(sum(s["full_busy_esu_min"] for s in stations), cohort["sum_total_service_min"],
+                "System busy ESU-minutes")
+    first = min((p["arrival_min"] for p in patients), default=None)
+    system = dict(**cohort, admitted=len(patients), completed=sum(e.event_type == "DEPARTURE" for e in records),
+                  released_visits=len(visits), patients_remaining_at_cutoff=remaining,
+                  clearance_min=max(0., last-horizon), makespan_min=last-first if first is not None else 0.,
+                  first_arrival_min=first, last_departure_min=last if patients else None,
+                  after_cutoff_busy_esu_min=sum(s["after_cutoff_busy_esu_min"] for s in stations),
+                  operating_busy_esu_min=sum(s["busy_esu_min"] for s in stations),
+                  full_busy_esu_min=sum(s["full_busy_esu_min"] for s in stations),
+                  full_queue_patient_min=sum(s["full_queue_patient_min"] for s in stations),
+                  population_patient_min=area)
+    names = ("Core", "Core + XR", "Core + US", "Core + XR + US") if isinstance(inputs, V11DayInputs) else cfg.packages
+    packages = [dict(package=name, **_cohort([p for p in patients if p["package"] == name])) for name in names]
+    return dict(patients=patients, visits=visits, packages=packages, stations=stations,
+                hourly_stations=hourly, system=[system], intervals=intervals)
+
+
+def analyse_day(records, cfg, inputs):
+    """Preserve the V1.0 two-table interface, column order and units."""
+    tables = _daily_tables(records, inputs.replay_config(cfg), inputs)
+    system = tables["system"][0]
+    keys = ("admitted", "released_visits", "mean_total_wait_min", "mean_cycle_min",
+            "p95_total_wait_min", "patients_remaining_at_cutoff", "clearance_min")
+    day = {key: system[key] for key in keys}
+    for row in tables["stations"]:
+        available = row["available_esu_min"]
+        day[f"util_{row['station_id']}_pct"] = 100 * row["visit_operating_busy_esu_min"] / available if available else None
+    return day, [{k: v for k, v in p.items() if k not in ("sex", "planned_route")} for p in tables["patients"]]
+
+
+def _legacy_centre(cfg):
+    """JSON-compatible settings for historical inputs that have no centre snapshot."""
+    return dict(demand=cfg.arrival_rate_per_hour, cutoff=cfg.admission_horizon_minutes,
+                capacities=dict(cfg.station_capacities), entry=cfg.entry_travel_minutes,
+                inter_station=cfg.inter_station_travel_minutes, cv=cfg.service_cv,
+                service_means=sorted((s, sex or "", m) for (s, sex), m in cfg.service_means_minutes.items()),
+                packages={k: dict(required=sorted(v.required_tests), route=v.fixed_route,
+                                  predecessors=sorted(v.hard_precedence)) for k, v in cfg.packages.items()},
+                package_probabilities=dict(cfg.package_probabilities), sex_probabilities=dict(cfg.sex_probabilities))
+
+
+def analyse_performance(records, inputs, *, scenario_id, cfg=None, replicate_key=None):
+    """Return labelled row tables. Historical unversioned days need a supplied seed."""
+    require(isinstance(scenario_id, str) and scenario_id.strip(), "Expected a nonempty scenario ID")
+    cfg = inputs.replay_config(cfg)
+    if isinstance(inputs, V11DayInputs):
+        require(replicate_key is None or replicate_key == inputs.seed, "Conflicting replicate key")
+        replicate_key = inputs.seed
+        encoded = inputs.to_json()
+        snapshot = json.loads(encoded)
+    else:
+        require(replicate_key is not None, "Historical inputs require an explicit replicate key")
+        snapshot = dict(schema_version="model1/v1.0", seed=replicate_key,
+                        arrivals=[vars(p) for p in inputs.arrivals],
+                        service_minutes=sorted((p, s, x) for (p, s), x in inputs.service_minutes.items()))
+        encoded = json.dumps(snapshot, sort_keys=True, allow_nan=False)
+    settings = {k: snapshot[k] for k in ("schema_version", "centre_version", "centre", "profile",
+                                          "rules", "travel") if k in snapshot}
+    if "centre" not in settings:
+        settings["centre"] = _legacy_centre(cfg)
+    key = dict(scenario_id=scenario_id, replicate_key=replicate_key,
+               config_id=sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest(),
+               input_id=sha256(encoded.encode()).hexdigest())
+    tables = _daily_tables(records, cfg, inputs)
+    return {table: [{**key, **row} for row in rows] for table, rows in tables.items()}
