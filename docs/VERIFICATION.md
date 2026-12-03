@@ -87,7 +87,7 @@ Eight trace-analysis tests and six runner integration tests passed. The analytic
 
 ## Model 1 V1.1 verification and experiment plan
 
-**Stages 1–2 checked on 2026-12-02. Stage 3 spatial and Stage 4 performance checks completed on 2026-12-03.** The 90-day V1.0 results above remain associated with their recorded code revision. V1.1 evidence below covers software verification only. Stages 3–4 supply the E2 single-patient reference and full-centre conservation checks. The [Stage 5 gate](#stage-5-verification-gate) records the completed steady-state benchmarks. E3–E4 and RQ2 remain pending. The definitions and versioned rules are in [MODEL_SPEC.md](MODEL_SPEC.md#model-1-v11-proposed-fcfs-baseline). E1 and E2 are prerequisites for interpreting E3 and E4.
+**Stages 1–2 checked on 2026-12-02. Stage 3 spatial and Stage 4 performance checks completed on 2026-12-03.** The 90-day V1.0 results above remain associated with their recorded code revision. E1 and E2 cover software verification. Stages 3–4 supply the E2 single-patient reference and full-centre conservation checks. The [Stage 5 gate](#stage-5-verification-gate) records the completed steady-state benchmarks. The Stage 6 record below covers E3 and E4. RQ2 remains pending. The definitions and versioned rules are in [MODEL_SPEC.md](MODEL_SPEC.md#model-1-v11-proposed-fcfs-baseline). E1 and E2 are prerequisites for interpreting E3 and E4.
 
 ### E1 — Specification and input verification
 
@@ -280,6 +280,21 @@ Use the E3 A1/35 reference run for each replicate. Independently change **one fa
 | Extra ECG capacity | Set ECG capacity to 3 ESUs |
 
 **9 additional scenarios × 30 = 270 planned runs.** Together E3 and E4 specify 450 exploratory scenario-days. The 30 A1/35 reference days are already counted in E3. For each contrast compute the change within replicate first and summarise the 30 paired differences. Label any estimates as FCFS scenario effects and record which fields changed. External calibration and RQ2 queue-policy comparisons remain separate future work.
+
+### Stage 6 execution record
+
+The FYP exploratory runs used Stage 5 model revision `8e8c99fdf7c80dafd83dba6888293097041e5d0e`. E3 ran 180 scenario-days and E4 ran 270. Each scenario used seeds 61000–61029, allocated before running. All 450 raw traces passed the production I1–I9 and full-centre conservation audit and drained completely. The archives contain 124,016 patient records and 607,872 completed visit records across scenarios, including matched populations. All 360 planned contrast-day pairs passed the matched-input checks. These are assistant-supported development and experiment checks. Student Stage 7 acceptance is pending.
+
+[Experiment files](../experiments/model1_v11/results/) include the scenario settings, 450 daily system records with input/configuration hashes and audit status, equal-day summaries, paired summaries and the 360 individual primary differences. Each scenario ZIP contains the exact versioned input JSON, patient and visit CSVs and full daily tables for every seed. The generating rules and input provenance are defined in [MODEL_SPEC.md](MODEL_SPEC.md). These are synthetic FCFS scenario estimates with no external calibration.
+
+For the primary outcome (daily mean total wait per patient, minutes), A0/A1 means at 20, 35 and 45 patients/hour were 1.48/3.13, 7.09/39.32 and 37.89/103.45. At 35/hour, A2 increased waiting by 112.87 minutes (paired 95% CI 109.64 to 116.11) and a third ECG ESU reduced it by 18.84 (paired change −18.84, CI −21.17 to −16.50). Full estimates, including comparisons whose intervals span zero, are in the paired summary. Each interval uses daily values or within-seed differences. The intervals are pointwise.
+
+Reproduce from the repository root with Python 3.12.16, NumPy 2.3.5, SciPy 1.17.0 and SimPy 4.1.2. Supply a new output directory. To verify and summarise saved archives independently of simulation, run only the second command against a copy of the results directory.
+
+```sh
+PYTHONPATH=src OPENBLAS_NUM_THREADS=1 python experiments/model1_v11/run.py --out /tmp/stage6-replay --workers 6
+PYTHONPATH=src OPENBLAS_NUM_THREADS=1 python experiments/model1_v11/summarise.py --out /tmp/stage6-replay
+```
 
 ### Precision for a subsequent formal experiment
 
