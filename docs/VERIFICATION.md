@@ -87,7 +87,7 @@ Eight trace-analysis tests and six runner integration tests passed. The analytic
 
 ## Model 1 V1.1 verification and experiment plan
 
-**Stages 1–2 checked on 2026-12-02. Stage 3 spatial and Stage 4 performance checks completed on 2026-12-03.** The 90-day V1.0 results above remain associated with their recorded code revision. V1.1 evidence below covers software verification only. Stages 3–4 supply the E2 single-patient reference and full-centre conservation checks. The isolated steady-state benchmarks, E3–E4 and RQ2 remain pending. The definitions and versioned rules are in [MODEL_SPEC.md](MODEL_SPEC.md#model-1-v11-proposed-fcfs-baseline). E1 and E2 are prerequisites for interpreting E3 and E4.
+**Stages 1–2 checked on 2026-12-02. Stage 3 spatial and Stage 4 performance checks completed on 2026-12-03.** The 90-day V1.0 results above remain associated with their recorded code revision. V1.1 evidence below covers software verification only. Stages 3–4 supply the E2 single-patient reference and full-centre conservation checks. The [Stage 5 gate](#stage-5-verification-gate) records the completed steady-state benchmarks. E3–E4 and RQ2 remain pending. The definitions and versioned rules are in [MODEL_SPEC.md](MODEL_SPEC.md#model-1-v11-proposed-fcfs-baseline). E1 and E2 are prerequisites for interpreting E3 and E4.
 
 ### E1 — Specification and input verification
 
@@ -187,6 +187,77 @@ For the hand sample of defined daily estimates 1, 2, 3, the observed mean was 2,
 2. **Isolated M/M/1 and M/M/2.** Bind one required exam, zero travel, HPP arrivals, exponential IID service (Gamma CV = 1) and c identical permanent ESUs to the production station selection, capacity grant, release and coordinator path. Use a benchmark observation horizon independent of the centre's 480-minute rule. Only the arrival window, input distributions and station registry are fixture settings. A second implementation of a queue cannot establish agreement of the production path. Use independent replications, discard a predeclared warm-up, integrate occupancy over a fixed measurement window and follow its arrival cohort until served. Keep arrivals on during measurement. Test warm-up/horizon sensitivity before interpreting residuals.
 3. **Theoretical targets.** For rates per minute with `ρ = λ/(cμ) < 1`, put `a = λ/μ`, `b = a^c / (c! (1−ρ))` and Erlang-C delay probability `C = b / (Σ[k=0..c−1] a^k/k! + b)`. Compare simulated wait with `Wq = C/(cμ−λ)`, queue length with `Lq = λWq`, cycle with `Wq + 1/μ` and utilisation with ρ. For (c, λ, μ) = (1, 0.5, 1) expect Wq = 1 min, Lq = 0.5 and utilisation = 0.5. For (2, 1, 1) expect Wq = 1/3 min, Lq = 1/3 and utilisation = 0.5. Report estimate, theory, deviation and replication CI. Predeclare numerical equivalence margins and precision before the benchmark; wide intervals imply inconclusive agreement. These formulas apply to the isolated stable queue. [Queueing formulas](https://allabur.web.upv.es/en/sheet-queueing.html)
 4. **Full-centre identities.** Over the empty-to-empty day, independently integrate patient population, station queue lengths and busy servers. Their integrals must equal summed patient cycles, summed visit waits and summed service durations, respectively. Check each patient's cycle decomposition and each station's busy minutes before plus after H against total service. At H, active patients must equal admissions through H minus departures through H. Test clipped intervals and hour boundaries with known events. State floating-point tolerances and retain the first discrepant interval or event.
+
+#### Stage 5 fixed analytical benchmark protocol
+
+Fixed before formal sampling on 2026-12-03. Use 384 independent replications per queue, seeds 51001–51384 inclusive. Namespace the arrival and service streams separately by queue and seed. Start empty and simulate HPP arrivals continuously through minute 2350, then drain. The primary measurement window is [100,1600). Two predeclared sensitivity windows on each same path are [200,1700) (double warm-up, same length) and [100,2350) (same warm-up, longer observation). Stop intake only at the last endpoint. Under non-preemptive FCFS, later arrivals cannot overtake an already registered cohort member in this single-station fixture. Follow each arrival cohort through its last completion. Integrate occupied servers and waiting patients on each fixed window; divide busy-server minutes by servers × window length.
+
+For each queue, window and metric, use equally weighted replicate estimates, sample SD and a two-sided pointwise Student-t 95% interval (383 df). The project equivalence margin is ±5% of the independently calculated theoretical value. Require a half-width at most 3.5% of the target as well as an interval entirely inside the equivalence band for **Passed**. A precise interval wholly outside the band is **Failed**. Other cases are **Inconclusive**. Require all four metrics in both queues and all three windows to pass for the analytical gate. Sensitivity windows are paired views of the same replications and do not add independent observations. No pilot or sequential sample-size adjustment.
+
+The [benchmark program](../experiments/model1_verification/benchmark.py) uses a one-exam package, one FCFS station and the normal Model 1 runner, Patient Agent, CoordinatedStation and MultiStationCoordinator. The entry leg takes zero minutes; the sole release ends the visit and the patient departs. HPP inter-arrivals and independent inverse-Gamma service needs (mean 1 min, CV 1) are materialised before dispatch. The station uses its existing unbounded queue, resource grants and releases. Occupancy and queue integrals include work carried into a window. Cohort times follow raw queue-entry, grant and departure records, including departures after the window. The analytic calculation uses Erlang C and the supplied rates only.
+
+| Queue | Metric | Target | Estimate | Replicate SD | Absolute error | Relative error (%) | 95% CI | Half-width |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| M/M/1 | Wq (min) | 1.000000 | 1.009111 | 0.208640 | 0.009111 | +0.911 | [0.988177, 1.030045] | 0.020934 |
+| M/M/1 | Lq (patients) | 0.500000 | 0.507179 | 0.113417 | 0.007179 | +1.436 | [0.495799, 0.518559] | 0.011380 |
+| M/M/1 | Cycle (min) | 2.000000 | 2.008374 | 0.231816 | 0.008374 | +0.419 | [1.985115, 2.031634] | 0.023259 |
+| M/M/1 | Utilisation (fraction) | 0.500000 | 0.500948 | 0.026120 | 0.000948 | +0.190 | [0.498327, 0.503569] | 0.002621 |
+| M/M/2 | Wq (min) | 0.333333 | 0.333642 | 0.060535 | 0.000309 | +0.093 | [0.327568, 0.339716] | 0.006074 |
+| M/M/2 | Lq (patients) | 0.333333 | 0.334292 | 0.064544 | 0.000959 | +0.288 | [0.327816, 0.340768] | 0.006476 |
+| M/M/2 | Cycle (min) | 1.333333 | 1.334402 | 0.076336 | 0.001068 | +0.080 | [1.326742, 1.342061] | 0.007659 |
+| M/M/2 | Utilisation (fraction) | 0.500000 | 0.500478 | 0.018006 | 0.000478 | +0.096 | [0.498671, 0.502284] | 0.001807 |
+
+All eight primary intervals met both criteria. With longer warm-up, mean Wq was 1.004961 min (M/M/1) and 0.331839 min (M/M/2). With longer measurement it was 1.009873 min and 0.333360 min respectively. All 16 sensitivity assessments also passed. Across all 24 estimates, the largest absolute relative error was 1.52% or less and the largest half-width was 2.28% or less of its target. [All targets, estimates, SDs, errors, intervals, half-widths and assessments](../experiments/model1_verification/summary.csv) · [2,304 replicate/window records](../experiments/model1_verification/replications.csv).
+
+### Stage 5 verification gate
+
+**E1 Passed. E2 Passed.** At the 2026-12-03 development gate the coordinated V1.1 baseline meets the prerequisites to enter E3/E4. These results establish software conformance and consistency with two stable, isolated FCFS queues. Calibration and external validation against daily-centre operational data remain open.
+
+| E1 rules | Coverage rerun in the full suite | Status |
+| --- | --- | --- |
+| V11-01 | Six P11 capacities, unconditional station means, both US conditional means, resource bounds and ownership. [Gate fixtures](../tests/test_model1_verification_gate.py) | Passed |
+| V11-02, 03, 04 | Patient marks, four packages and marginals, stable ranks, permutations, R0/R1/R2 eligibility, invalid and cyclic constraints. [Stage 1](#stage-1-development-check-2026-12-02) | Passed |
+| V11-05, 06 | HPP/NHPP totals, bins, zero-intensity tail, paired quantiles, Gamma station/sex parameters, moments and CV treatments. [Stage 2](#stage-2-stochastic-input-checks-2026-12-02) | Passed |
+| V11-07, 08, 09 | Directed legs, B0, FCFS ties and work conservation, raw event phases, inclusive cutoff and drain. [Stage 3](#stage-3-spatial-checks-2026-12-03) | Passed |
+| V11-10 | Matched inputs across profiles and treatments, schema round trips, configuration conflict rejection and version-specific replay. Stages 1–3 and the integrated fixtures below. | Passed |
+| V11-11 | Daily, subgroup, hourly and post-cutoff measures, persistent queues, day-weighted and paired inference. [Stage 4](#stage-4-performance-checks-2026-12-03) | Passed |
+
+**Integrated six-station days.** Each fixture regenerated byte-identical DayInputs JSON, restored it, reproduced the complete ordered event trace and ran the Stage 4 analysis with the applicable I1–I9 checks, independent state reconstruction and time integrals through drain. Default US uptake is 25% and default CV is 0.2; the stressed configuration used US uptake 75%, ECG/US CV 0.4 and IM CV 0.1. The empty fixture used US uptake 75%.
+
+| Seed | Demand/hour, arrival, route, travel | Admitted = completed | Released visits | Remaining at 480 | Clearance (min) | Ordered events |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 901 | 20, A0, R0, T0 | 160 | 767 | 4 | 18.12882 | 6,616 |
+| 902 | 35, A1, R1, T1 | 273 | 1,315 | 2 | 16.89368 | 11,339 |
+| 903 | 45, A2, R2, T1 (stressed) | 330 | 1,762 | 31 | 45.17772 | 15,086 |
+| 904 | 0, A2, R1, T1 | 0 | 0 | 0 | 0 | 0 |
+
+**Gate classifications.** The complete project suite returned **342 passed, 2 failed** (exit 1). Both failures are **Historical known issue**: Native same-time A competition starts u2 before u1, and Native T06 appends u3 ARRIVAL ahead of u1 SERVICE_END at t=4. Both exact test IDs and assertion differences match the [historical console](evidence/model0-20261124-full-console.txt). **Failed** among new coordinated checks: zero. **Inconclusive** among the predeclared benchmark comparisons: zero. **Not applicable**: steady-state M/M/c theory for the transient six-station centre and patient-level averages on an empty day. Existing Stage 3 single-patient and Stage 4 time decomposition, population, waiting, busy-server and cutoff-split conservation tests all passed again. No simulation or analysis change was required.
+
+**Historical replay.** The unchanged V1.0 experiment ran at 20/35/45 per hour, seeds 1–30, in a temporary output directory. All three regenerated files matched the archived CSVs byte for byte. The V1.1 Stage 1 and Stage 2 JSON and event fingerprints passed their existing parent-revision tests. The T0 and T1 gate fixtures at seeds 901 and 902 also matched both JSON and event fingerprints obtained independently from Stage 3 commit `e3319c6`, before the Stage 4 analysis extension.
+
+| V1.0 file | Data rows | SHA-256, identical for archive and temporary output |
+| --- | ---: | --- |
+| daily.csv | 90 | `f5ba8ad68db66377253e20ae8af1f5a3c7165d85f69302faa732f73e099119e7` |
+| patients.csv | 24,348 | `42b8d63df03215a52fbdab9ddf40af3abd7520ae852fe011d2a96e9d30a06e35` |
+| summary.csv | 39 | `15e546aeb2632e8382558c8e38f719cb04693a3743853e176ff8ca8cee23eb90` |
+
+**Reproduction.** Python 3.12.16, SimPy 4.1.2, NumPy 2.3.5, SciPy 1.17.0 and pytest 9.2.0. From the repository root with these dependencies installed:
+
+```sh
+export PYTHONPATH="$PWD/src"
+export PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 OPENBLAS_NUM_THREADS=1
+python -B -m pytest -q -p no:cacheprovider
+# Run these separately after pytest reports the two known Native failures.
+out=$(mktemp -d)
+python -B experiments/model1_verification/benchmark.py --out "$out/mm" --workers 6
+cmp "$out/mm/summary.csv" experiments/model1_verification/summary.csv
+cmp "$out/mm/replications.csv" experiments/model1_verification/replications.csv
+cp experiments/model1_fcfs/run.py "$out/run.py"
+python -B "$out/run.py"
+for file in daily.csv patients.csv summary.csv; do
+    cmp "$out/$file" "experiments/model1_fcfs/$file" || exit 1
+done
+```
 
 ### E3 — Exploratory FCFS baseline
 

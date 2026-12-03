@@ -19,6 +19,8 @@ Updated 2026-12-03. The active development branch is `model1/v1.1`. [Research sc
 
 - Model 1 V1.1 Stage 4 implements patient, visit, package, station, hourly and system outcomes, plus daily and paired inference. The deterministic cases passed the full-centre conservation checks. [Stage 4 verification](docs/VERIFICATION.md#stage-4-performance-checks-2026-12-03).
 
+- Model 1 V1.1 Stage 5 completed the E1/E2 gate. The isolated M/M/1 and M/M/2 production-path benchmarks met the fixed equivalence and precision criteria in all three windows. [Gate and reproducibility evidence](docs/VERIFICATION.md#stage-5-verification-gate).
+
 ## In progress
 
 - Prepare the Interim Poster and explain what is implemented versus planned. The official poster/video deadline is **2026-12-16 12:00** (PSP305 2026/27 Module Handbook, p. 4). [Poster materials](poster/README.md).
