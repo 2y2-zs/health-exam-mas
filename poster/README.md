@@ -1,6 +1,6 @@
 # Interim Poster
 
-The [English poster](interim_poster.md) follows the eight official template sections. The poster and video are due **16 December 2026 at 12:00** and count for **20% of the module mark**. The [Gantt plan](gantt.md) supplies all task dates and milestones for Figure 3.
+The [English poster](interim_poster.md) presents **Model 1 V1.1** in the eight official template sections. The poster and video are due **16 December 2026 at 12:00** and count for **20% of the module mark**. The [Gantt plan](gantt.md) supplies task dates and milestones for Figure 3.
 
 ## Submission
 
@@ -16,11 +16,11 @@ Use the SVGs in PowerPoint. On a 36 × 48 in poster, the widths below retain lab
 
 | Figure | Minimum width | Caption |
 | --- | ---: | --- |
-| [1. Patient flow](figures/patient_flow.svg) | 18 in | Each row traces one package. Filled circles mark required examinations in visit order, and server counts give each station’s parallel capacity. |
-| [2. Cutoff and drain](figures/cutoff_and_drain.svg) | 16.8 in | Cumulative admissions and departures for one FCFS day at 35 patients/hour (seed 7). The gap at minute 480 counts patients still present. Shading shows the interval to final departure. |
-| [3. Project schedule](figures/gantt_chart.svg) | 21.5 in | Bars show project work windows. Filled diamonds identify completed milestones and open diamonds mark upcoming ones. |
-| [4. Waiting and congestion](figures/fcfs_congestion.svg) | 19.5 in | Total patient waiting, patients remaining at cutoff and clearance time at three arrival rates. Points average 30 simulated days per rate. The P95 is calculated within each day. Whiskers show 95% confidence intervals for the day-level means. |
-| [5. Station utilisation](figures/fcfs_station_utilisation.svg) | 16.5 in | Share of available server-minutes occupied during minutes 0–480 at each station. Points and whiskers show means and 95% confidence intervals across 30 simulated days per arrival rate. |
+| [1. Exam packages and station capacities](figures/patient_flow.svg) | 18 in | Filled circles show the required exams for each V1.1 package. In the main R1 scenarios, blood draw is first and each patient follows an eligible ordering of the remaining exams. Server counts show each station's parallel capacity. |
+| [2. Cutoff and drain](figures/cutoff_and_drain.svg) | 16.8 in | Cumulative admissions and departures for the archived E3-A1-35 day at 35 patients/hour (seed 61000). At minute 480 three of 293 patients remained. The last departure was at minute 483.62. |
+| [3. Project schedule](figures/gantt_chart.svg) | 21.5 in | Filled diamonds mark completed milestones and open diamonds mark planned ones. Dynamic multi-agent simulation and Intelligent Scheduling run as parallel S2 research tracks with shared evaluation. |
+| [4. Waiting and congestion](figures/fcfs_congestion.svg) | 19.5 in | Total patient waiting, patients remaining at cutoff and clearance time for the three E3 A1 morning-peak scenarios. Points average 30 days per scenario. P95 is calculated within each day. Whiskers show 95% confidence intervals for the day-level means. |
+| [5. Station utilisation](figures/fcfs_station_utilisation.svg) | 16.5 in | Share of available server-minutes occupied during minutes 0–480 at each station. Points and whiskers show means and 95% confidence intervals for 30 days per E3 A1 demand level. |
 
 ## Reproduce the figures
 
@@ -31,7 +31,9 @@ python poster/scripts/generate_figures.py
 python poster/scripts/plot_fcfs_baseline.py
 ```
 
-Both commands write SVGs to `poster/figures/`. Add `--png` to either command to also export local 600 DPI PNGs. Use `--font-dir PATH` for a directory containing the regular and bold Times New Roman TTFs. The first command reads the Model 1 configuration, replays the Figure 2 day against the [verification record](../docs/VERIFICATION.md), and renders the [Gantt plan](gantt.md). The second reads the saved [FCFS summary](../experiments/model1_fcfs/summary.csv). The baseline figures describe an uncalibrated simulation scenario.
+Both commands write SVGs to `poster/figures/`. Add `--png` to either command to also export local 600 DPI PNGs. Use `--font-dir PATH` for a directory containing the regular and bold Times New Roman TTFs.
+
+The first command uses the [V1.1 model specification](../docs/MODEL_SPEC.md#model-1-v11-proposed-fcfs-baseline), archived [E3-A1-35 scenario data](../experiments/model1_v11/results/E3-A1-35.zip), the [daily audit totals](../experiments/model1_v11/results/daily.csv) and the [Gantt plan](gantt.md). The second reads the saved [V1.1 summary](../experiments/model1_v11/results/summary.csv) for the three A1 scenarios. The English poster also cites paired results from the [Stage 6 paired summary](../experiments/model1_v11/results/paired_summary.csv). These experiment results were archived at `c2a261f` using the Stage 5 model revision `8e8c99f`. See the [Stage 6 verification record](../docs/VERIFICATION.md#stage-6-execution-record) for audit results and the pending Stage 7 acceptance. The scenarios are synthetic and await external calibration.
 
 ## Earlier AI-assisted figures
 

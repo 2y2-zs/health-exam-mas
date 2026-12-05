@@ -2,11 +2,11 @@
 
 ## Abstract
 
-This project develops a multi-agent discrete-event simulation of a six-station health examination centre using Python and SimPy. Across 90 simulated days under first-come, first-served (FCFS) scheduling, mean total patient waiting increased from 5.62 to 39.05 minutes as the arrival rate rose from 35 to 45 patients/hour. ECG utilisation reached 98.30% under high demand. These results establish a reproducible baseline for subsequent comparisons of queue scheduling policies.
+This project develops a multi-agent discrete-event simulation of a six-station health examination centre using Python and SimPy. Model 1 V1.1 completed 450 exploratory first-come, first-served (FCFS) scenario-days. At the same expected volume of 280 patients per day, concentrating arrivals in the morning increased mean patient waiting by 32.23 minutes on matched days (95% CI 27.41–37.05). These results establish a reproducible baseline for studying dynamic centre operations and comparing station queue policies.
 
 ## Introduction
 
-At each examination, two decisions affect waiting. Routing determines which station a patient visits next. Queue scheduling determines which waiting patient gets a free server [1], [2]. At the baseline, a station serves patients in the order they join its own queue. A patient who registered later can therefore receive service first if they reached that station earlier.
+Routing determines which station a patient visits next. Queue scheduling determines which waiting patient gets a free server [1], [2]. In the FCFS baseline, stations serve patients in the order they join the local queue. A patient who registered later can receive service first by reaching that station earlier.
 
 ## Motivation & Research Questions
 
@@ -16,27 +16,29 @@ At each examination, two decisions affect waiting. Routing determines which stat
 
 ## Research Methodology
 
-**Published inputs.** Lv et al. report examination times and room or device counts for a batch examination setting [3, Sec. 6.2, Table 12]. Model 1 adapts these counts as parallel capacities for blood draw (3), ECG (2), internal medicine (1), ophthalmology (1), X-ray (1) and ultrasound (4). The service means include sex-specific ultrasound times.
+**Published inputs.** Lv et al. report service means, room or device counts and directed transfer times for batch examinations [3, Tables 11–12]. V1.1 adapts the counts as parallel capacities for blood draw (3), ECG (2), internal medicine (1), ophthalmology (1), X-ray (1) and ultrasound (4). Only ultrasound uses sex-specific service means.
 
-**Scenario assumptions.** Patients follow a fixed route through the exams in their package. The assumed shares are 40% for P1, 35% for P2 and 25% for P3 (Figure 1). Arrivals follow a homogeneous Poisson process, with a baseline rate of 35 patients/hour. Service times follow Gamma distributions with a coefficient of variation of 0.2. Travel takes one minute between stations. These choices await calibration against daily-centre data.
+**Scenario assumptions.** All patients need the four core examinations. The assumed package shares are 30% core only, 45% core plus X-ray, 10% core plus ultrasound and 15% all six (Figure 1). In the primary routing mode (R1), blood draw is first and each subsequent station is drawn uniformly from the patient's eligible remaining examinations. The main comparison uses constant-rate (A0) and morning-peaked (A1) Poisson arrivals at 20, 35 and 45 patients/hour averaged over eight hours. Service durations are Gamma with a coefficient of variation of 0.2 in the main scenarios. Direct travel uses the published matrix (T1). Admit through minute 480, then finish every admitted patient's package.
 
-**Implementation.** The framework integrates Multi-Agent Systems (MAS) and Discrete-Event Simulation (DES) using Python and SimPy. Patient agents track required and completed examinations, while station agents manage queues and servers. A coordinator ensures consistent event ordering. Inspired by matched-input simulation experiments [4], separate random streams fix arrivals, packages, sex and service durations for future policy comparisons.
+**Implementation.** Patient agents track required and completed examinations. Station agents manage queues and servers. A coordinator orders events at shared timestamps. Versioned inputs and separate random streams preserve patient marks and service needs across matched scenarios [4].
 
 ## Performance Verification
 
-The student reports that Model 0 passed independent acceptance on 30 November 2026. For Model 1, all applicable I1–I9 checks passed on the ordered event logs of all 90 FCFS days. The audit covered capacity, patient state, route eligibility, visit ownership, timing, FCFS order and final drain. All 24,348 admitted patients departed, completing 118,054 examinations.
+The student reported independent Model 0 acceptance on 30 November 2026. The V1.1 E1/E2 development gate passed, including production-path checks against isolated M/M/1 and M/M/2 queues. All 450 Stage 6 scenario-days passed I1–I9 and full-centre conservation checks and drained completely. All 360 planned contrast-day pairs passed input-matching checks. Stage 7 student independent acceptance is pending.
 
-Figure 2 shows one day at 35 patients/hour (seed 7). By the admission cutoff at minute 480, 265 of 285 patients had departed and 20 remained. The final patient left at minute 516.74, giving a clearance time of 36.74 minutes.
+For the archived A1 day at 35 patients/hour (seed 61000), 290 of 293 admitted patients had departed by minute 480. The last patient left at minute 483.62 (Figure 2).
 
 ## Comparison & Evaluation
 
-Each demand level used 30 independently seeded days (seeds 1–30). Figure 4 shows means across days with 95% confidence intervals. At 20, 35 and 45 patients/hour, mean total waiting per patient was 0.81, 5.62 and 39.05 minutes, respectively. At 45/hour, the mean of the daily 95th-percentile waits reached 73.02 minutes. Mean time to clear the centre after cutoff rose from 13.48 to 23.55 to 91.99 minutes across the three demand levels.
+E3 covered six arrival scenarios (180 days), and E4 tested nine one-factor variations (270 days), with 30 independent replicate days per scenario. Within A1, mean total waiting rose from 3.13 to 39.32 to 103.45 minutes at 20, 35 and 45 patients/hour, respectively. At 45/hour, the mean daily P95 wait was 154.24 minutes, and mean clearance after cutoff was 66.46 minutes (Figure 4).
 
-ECG was the most heavily used station at every demand level (Figure 5). Its two servers were occupied for 50.21%, 86.95% and 98.30% of available server-minutes during minutes 0–480. This near-saturation identifies ECG as a likely bottleneck in the high-demand scenario.
+ECG had the highest mean utilisation in the three A1 scenarios, reaching 98.93% at 45/hour (Figure 5). In the paired E4 capacity scenario at 35/hour, adding a third ECG server reduced mean waiting by 18.84 minutes (95% CI 16.50–21.17). These are synthetic FCFS scenario effects. Calibration and validation against operating data are pending.
 
 ## Conclusion & Plan for S2
 
-In the simulated high-demand scenario, an average of 58.27 patients remained at the admission cutoff. The FCFS baseline provides a reference for testing whether another queue rule can reduce waiting with the same capacity. RQ2 remains planned (Figure 3). The next step is to select a rule and compare it with FCFS on matched days, holding arrivals, routes and service needs fixed. The scenario has yet to be calibrated or validated against operating data from a daily centre.
+The V1.1 baseline shows how arrival timing and station capacity can affect waiting under FCFS. The S2 plan has two parallel research directions (Figure 3). **Dynamic multi-agent simulation** will investigate candidate representations of changing demand and resource availability and how agents respond to those changes. **Intelligent Scheduling** will investigate candidate queue policies that use observable station state and compare any approved policy with FCFS on matched days.
+
+Both directions will consider waiting and tail risk, subgroup burden, station use and post-cutoff workload together. The mechanisms, policy choice and evaluation protocol remain candidates for review.
 
 ## References
 

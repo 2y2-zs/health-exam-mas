@@ -1,12 +1,15 @@
-"""Generate the three interim poster figures. See poster/README.md for usage."""
+"""Draw the V1.1 patient flow, archived example day and poster schedule."""
 
 import argparse
 from bisect import bisect_right
-from collections import Counter
+import csv
 from datetime import date, timedelta
+from io import TextIOWrapper
+import json
+from math import isclose
 from pathlib import Path
 import re
-import sys
+from zipfile import ZipFile
 
 import matplotlib
 matplotlib.use("Agg")
@@ -18,10 +21,9 @@ from matplotlib.patches import Patch
 POSTER = Path(__file__).resolve().parents[1]
 ROOT = POSTER.parent
 OUT = POSTER / "figures"
-sys.path.insert(0, str(ROOT / "src"))
-from health_exam_mas.model1_config import default_model1_config
-from health_exam_mas.model1_fcfs import run_model1_fcfs
-from health_exam_mas.model1_inputs import generate_day_inputs
+RESULTS = ROOT / "experiments/model1_v11/results"
+EXAMPLE_SCENARIO = "E3-A1-35"
+EXAMPLE_SEED = "61000"
 
 INK = "#182F3A"
 TEAL = "#006C70"
@@ -30,7 +32,6 @@ GRID = "#D1DCDB"
 MUTED = "#415861"
 PALE = "#EDF4F2"
 FONT = "Times New Roman"
-SEED = 7
 NAMES = {"BD": "Blood\ndraw", "ECG": "ECG", "IM": "Internal\nmedicine",
          "OPH": "Ophthalmology", "XR": "X-ray", "US": "Ultrasound"}
 
@@ -64,93 +65,102 @@ def heading(fig, title, subtitle):
     fig.text(.045, .875, subtitle, va="top", fontsize=24, color=MUTED)
 
 
-def arrow(ax, start, end, color=TEAL):
-    ax.annotate("", xy=end, xytext=start, arrowprops={
-        "arrowstyle": "-|>", "mutation_scale": 19, "lw": 2, "color": color,
-        "shrinkA": 0, "shrinkB": 0})
+def example_day():
+    with ZipFile(RESULTS / f"{EXAMPLE_SCENARIO}.zip") as archive:
+        inputs = json.loads(archive.read(f"{EXAMPLE_SEED}/inputs.json"))
+        with archive.open(f"{EXAMPLE_SEED}/patients.csv") as raw:
+            with TextIOWrapper(raw, encoding="utf-8", newline="") as patients:
+                rows = list(csv.DictReader(patients))
+    with (RESULTS / "daily.csv").open(encoding="utf-8", newline="") as daily:
+        totals = next(
+            row for row in csv.DictReader(daily)
+            if row["scenario_id"] == EXAMPLE_SCENARIO and row["replicate_key"] == EXAMPLE_SEED
+        )
+    return inputs, rows, totals
 
 
-def patient_flow(cfg, *, png=False):
+def patient_flow(inputs, *, png=False):
+    rules = inputs["rules"]
+    capacities = dict(inputs["centre"]["capacities"])
+    xr, us = rules["xr_probability"], rules["us_probability"]
+    core = ("BD", "ECG", "IM", "OPH")
+    packages = [
+        ("Core", (1 - xr) * (1 - us), core),
+        ("Core + XR", xr * (1 - us), (*core, "XR")),
+        ("Core + US", (1 - xr) * us, (*core, "US")),
+        ("Core + XR + US", xr * us, (*core, "XR", "US")),
+    ]
+
     fig = plt.figure(figsize=(18, 7.6))
-    heading(fig, "Patient flow through the examination centre",
-            "Each row traces one package. Filled circles mark required examinations in visit order.")
-    ax = fig.add_axes([.035, .04, .935, .72], xlim=(0, 11), ylim=(0, 5.1))
+    heading(fig, "Four examination packages share six stations",
+            "Model 1 V1.1. Filled circles mark required examinations.")
+    ax = fig.add_axes([.045, .09, .91, .67], xlim=(0, 11), ylim=(-.35, 4.65))
     ax.axis("off")
-    ax.text(.12, 4.62, "Poisson arrival", va="center", weight="bold")
-    arrow(ax, (1.64, 4.62), (2.17, 4.62))
-    ax.text(2.32, 4.62, "Package assignment", va="center", weight="bold")
-    arrow(ax, (4.36, 4.62), (4.9, 4.62))
-    ax.text(5.05, 4.62, "Fixed examination route", va="center", weight="bold")
-    ax.plot([.1, 10.95], [4.06, 4.06], lw=1.4, color=GRID)
-    order = max((p.fixed_route for p in cfg.packages.values()), key=len)
-    x = {station: 1.99 + 1.34*i for i, station in enumerate(order)}
-    ax.text(.1, 3.12, "Package\nshare", va="center", weight="bold")
+    ax.text(0, 3.85, "Package", va="center", weight="bold")
+    ax.text(2.43, 3.85, "Share", va="center", ha="center", weight="bold")
+    x = {station: 3.45 + 1.40 * i for i, station in enumerate(NAMES)}
     for station, pos in x.items():
-        ax.text(pos, 3.43, NAMES[station], ha="center", va="center", linespacing=.95)
-        n = cfg.station_capacities[station]
-        ax.text(pos, 2.65, f"{n} server" + ("s" if n != 1 else ""), color=MUTED, ha="center", va="center")
-    ax.text(10.25, 3.39, "Patient\ndeparture", ha="center", va="center", linespacing=.95)
-    for i, (package, spec) in enumerate(cfg.packages.items()):
-        y = 2.03 - .80*i
-        if tuple(sorted(spec.fixed_route, key=x.get)) != spec.fixed_route:
-            raise ValueError("Package order is incompatible with a common route diagram")
-        ax.text(.10, y, f"{package}  {cfg.package_probabilities[package]:.0%}", va="center", weight="bold")
-        arrow(ax, (1.30, y), (10.36, y))
-        ax.scatter([x[s] for s in spec.fixed_route], [y]*len(spec.fixed_route),
-                   s=195, c=TEAL, edgecolors="white", linewidths=1.4, zorder=4)
+        ax.text(pos, 3.95, NAMES[station], ha="center", va="center", linespacing=.95)
+        capacity = capacities[station]
+        ax.text(pos, 3.30, f"{capacity} server" + ("s" if capacity != 1 else ""),
+                color=MUTED, ha="center", va="center")
+    ax.plot([0, 11], [2.95, 2.95], lw=1.4, color=GRID)
+    for i, (package, share, exams) in enumerate(packages):
+        y = 2.52 - .72 * i
+        ax.text(0, y, package, va="center", weight="bold")
+        ax.text(2.43, y, f"{share:.0%}", va="center", ha="center")
+        ax.scatter([x[station] for station in exams], [y] * len(exams), s=160, color=TEAL)
+    fig.text(.045, .04, "R1 starts with blood draw and then follows a patient-specific eligible order.",
+             fontsize=24, color=MUTED)
     save(fig, "patient_flow", png=png)
 
 
-def cutoff_and_drain(cfg, *, png=False):
-    inputs = generate_day_inputs(cfg, seed=SEED)
-    records = run_model1_fcfs(cfg, inputs).records
-    arrivals = [e for e in records if e.event_type == "ARRIVAL"]
-    departures = [e for e in records if e.event_type == "DEPARTURE"]
-    planned = Counter(a.patient_id for a in inputs.arrivals)
-    if planned != Counter(e.patient_id for e in arrivals) or planned != Counter(e.patient_id for e in departures):
-        raise ValueError("Admission or departure accounting differs from the input day")
-    a = [e.sim_time for e in arrivals]
-    d = [e.sim_time for e in departures]
-    cutoff = cfg.admission_horizon_minutes
-    final = d[-1]
-    remaining = bisect_right(a, cutoff) - bisect_right(d, cutoff)
+def cutoff_and_drain(inputs, patients, daily, *, png=False):
+    arrivals = sorted(float(patient["arrival_min"]) for patient in patients)
+    departures = sorted(float(patient["departure_min"]) for patient in patients)
+    planned = {patient["patient_id"]: patient["at"] for patient in inputs["arrivals"]}
+    observed = {patient["patient_id"]: float(patient["arrival_min"]) for patient in patients}
+    cutoff = inputs["centre"]["cutoff"]
+    final = departures[-1]
+    remaining = bisect_right(arrivals, cutoff) - bisect_right(departures, cutoff)
     clearance = final - cutoff
-    visits = sum(e.event_type == "RESOURCE_RELEASE" for e in records)
-    # Compare the trace with the recorded scenario at the table's published precision.
-    rate = cfg.arrival_rate_per_hour
-    table = (ROOT / "docs/VERIFICATION.md").read_text(encoding="utf-8")
-    row = re.search(rf"^\| {rate:g} \| {SEED} \| ([^\n]+?) \|$", table, re.M)
-    measured = (len(d), visits, remaining, f"{clearance:.2f}")
-    if not row:
-        raise ValueError("Verification row missing for the requested rate and seed")
-    counts = row[1].replace(",", "").split(" | ")
-    expected = (*map(int, counts[:3]), counts[3])
-    if measured != expected:
-        raise ValueError(f"Verification mismatch: trace {measured}, record {expected}")
-    print(f"{len(a)} admitted, {len(d)} completed, {visits} visits released, "
-          f"{remaining} remaining at {cutoff:g}, final departure {final:.9f}, clearance {clearance:.9f} min")
+    if (
+        daily["audit"] != "passed"
+        or planned != observed
+        or len(observed) != len(arrivals)
+        or len(arrivals) != int(daily["admitted"])
+        or len(departures) != int(daily["completed"])
+        or arrivals[-1] > cutoff
+        or remaining != int(daily["patients_remaining_at_cutoff"])
+        or not isclose(final, float(daily["last_departure_min"]))
+        or not isclose(clearance, float(daily["clearance_min"]))
+    ):
+        raise ValueError("Example patients do not reconcile with the archived inputs and daily audit")
+    print(f"{EXAMPLE_SCENARIO} seed {EXAMPLE_SEED}: {len(arrivals)} admitted, "
+          f"{len(departures)} completed, {remaining} remaining at {cutoff:g}, "
+          f"final departure {final:.9f}, clearance {clearance:.9f} min")
 
     fig = plt.figure(figsize=(16.8, 9.0))
     heading(fig, "Admissions stop while examinations continue",
-            f"Six-station FCFS simulation  ·  {rate:g} patients/hour  ·  Seed {SEED}")
+            f"V1.1 FCFS. E3 A1 (R1/T1), average {inputs['centre']['demand']:g} patients/hour, seed {EXAMPLE_SEED}.")
     ax = fig.add_axes([.092, .16, .60, .59])
-    ax.step([0, *a, final], [0, *range(1, len(a)+1), len(a)], where="post",
+    ax.step([0, *arrivals, final], [0, *range(1, len(arrivals) + 1), len(arrivals)], where="post",
             color=TEAL, lw=2.2, label="Admitted", zorder=3)
-    ax.step([0, *d], range(len(d)+1), where="post",
+    ax.step([0, *departures], range(len(departures) + 1), where="post",
             color=OCHRE, lw=2, ls=(0, (5, 1.8)), label="Completed", zorder=4)
     ax.axvspan(cutoff, final, color=PALE, zorder=0)
     ax.axvline(cutoff, ls=":", lw=2.0, color=INK)
-    ax.scatter([final], [len(d)], color=OCHRE, s=60, zorder=5)
-    ax.set(xlim=(0, final*1.03), ylim=(0, len(a)*1.10),
+    ax.scatter([final], [len(departures)], color=OCHRE, s=60, zorder=5)
+    ax.set(xlim=(0, final * 1.06), ylim=(0, len(arrivals) * 1.10),
            xlabel="Simulation time (min)", ylabel="Cumulative patients")
-    ax.set_xticks(range(0, int(final*1.03) + 1, 100))
+    ax.set_xticks(range(0, int(final * 1.06) + 1, 100))
     ax.spines[["top", "right"]].set_visible(False)
     ax.grid(axis="y", lw=.8, color=GRID)
     ax.legend(loc="upper left", frameon=False, handlelength=1.7)
-    for i,(label, value) in enumerate([
+    for i, (label, value) in enumerate([
         ("Admission cutoff", f"{cutoff:g} min"), ("Patients remaining at cutoff", str(remaining)),
         ("Final departure time", f"{final:.2f} min"), ("Clearance time", f"{clearance:.2f} min"),
-        ("Total admitted / completed", f"{len(a)} / {len(d)}")]):
+        ("Total admitted / completed", f"{len(arrivals)} / {len(departures)}")]):
         y = .756 - i*.135
         fig.text(.722, y, label, va="top", fontsize=24, color=MUTED)
         fig.text(.722, y-.047, value, va="top", fontsize=29, weight="bold", color=TEAL)
@@ -171,19 +181,8 @@ def gantt_chart(*, png=False):
             start = ends[start[6:]] if start.startswith("after ") else date.fromisoformat(start)
             end = start + timedelta(days=int(end[:-1])) if end.endswith("d") else date.fromisoformat(end)
             ends[key] = end
-            rows.append((label.strip(), (key, start, end, flags)))
+            rows.append((label.strip(), (start, end, flags)))
 
-    # Short labels keep the poster legible. Dates and dependencies come from the Mermaid source.
-    short = {"design": "Model 0 design and research scope", "checkpoint": "Model 0 prototype committed",
-             "m0_gate": "Model 0 independent acceptance", "m1_runner": "Model 1 six-station FCFS runner",
-             "m1_checks": "Integration checks and six runs", "poster": "Poster and presentation video",
-             "interim": "Interim Poster due", "invariants": "Model 1 invariant checks",
-             "baseline": "FCFS baseline analysis", "methods": "Introduction, literature and methods",
-             "rq2": "Matched-day RQ2 comparisons", "assemble": "Assemble Dissertation draft",
-             "review": "Review draft and citations", "draft": "Draft to supervisor (internal)",
-             "followup": "Supervisor feedback and follow-up", "sensitivity": "Sensitivity analysis",
-             "demo_prep": "Prepare oral demonstration", "demo": "Oral demonstration due",
-             "revision": "Revise Dissertation", "final_due": "Dissertation due"}
     fig = plt.figure(figsize=(21.5, 13.2))
     fig.text(.037, .973, "Project schedule and submission milestones", va="top", fontsize=35, weight="bold")
     fig.text(.039, .922, f"Status on {as_of:%d %B %Y}  ·  Future work windows are planning targets",
@@ -210,11 +209,11 @@ def gantt_chart(*, png=False):
             ax.text(-.66, y, label, transform=ax.get_yaxis_transform(), va="center",
                     weight="bold", color=TEAL, clip_on=False)
             continue
-        key, start, end, flags = task
+        start, end, flags = task
         done = "done" in flags
         active = start <= as_of < end and not done
         color = TEAL if done else OCHRE if active else MUTED
-        name = short.get(key, label)
+        name = label
         if "milestone" in flags:
             ax.plot(start, y, marker="D", ms=12, mfc=color if done else "white",
                     mec=color, mew=2.4)
@@ -234,7 +233,7 @@ if __name__ == "__main__":
     parser.add_argument("--png", action="store_true", help="Also export 600 DPI PNGs")
     args = parser.parse_args()
     typography(args.font_dir)
-    config = default_model1_config(arrival_rate_per_hour=35)
-    patient_flow(config, png=args.png)
-    cutoff_and_drain(config, png=args.png)
+    inputs, patients, daily = example_day()
+    patient_flow(inputs, png=args.png)
+    cutoff_and_drain(inputs, patients, daily, png=args.png)
     gantt_chart(png=args.png)
