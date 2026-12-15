@@ -89,7 +89,7 @@ Eight trace-analysis tests and six runner integration tests passed. The analytic
 
 ## Model 1 V1.1 verification and experiment plan
 
-**Stages 1–2 checked on 2026-12-02. Stage 3 spatial and Stage 4 performance checks completed on 2026-12-03.** The 90-day V1.0 results above remain associated with their recorded code revision. E1 and E2 cover software verification. Stages 3–4 supply the E2 single-patient reference and full-centre conservation checks. The [Stage 5 gate](#stage-5-verification-gate) records the completed steady-state benchmarks. The Stage 6 record below covers E3 and E4. RQ2 remains pending. The definitions and versioned rules are in [MODEL_SPEC.md](MODEL_SPEC.md#model-1-v11-proposed-fcfs-baseline). E1 and E2 are prerequisites for interpreting E3 and E4.
+**Stages 1–2 checked on 2026-12-02. Stage 3 spatial and Stage 4 performance checks completed on 2026-12-03.** The 90-day V1.0 results above remain associated with their recorded code revision. E1 and E2 cover software verification. Stages 3–4 supply the E2 single-patient reference and full-centre conservation checks. The [Stage 5 gate](#stage-5-verification-gate) records the completed steady-state benchmarks. The Stage 6 record below covers E3 and E4. RQ2 remains pending. The definitions and versioned rules are in [MODEL_SPEC.md](MODEL_SPEC.md#model-1-v11-accepted-fcfs-baseline). E1 and E2 are prerequisites for interpreting E3 and E4.
 
 ### E1 — Specification and input verification
 
@@ -285,7 +285,7 @@ Use the E3 A1/35 reference run for each replicate. Independently change **one fa
 
 ### Stage 6 execution record
 
-The FYP exploratory runs used Stage 5 model revision `8e8c99fdf7c80dafd83dba6888293097041e5d0e`. The Interim Poster uses the results archived at `c2a261f07c9344da8cc0ffbd6ab1ffa0c20d541e`. E3 ran 180 scenario-days and E4 ran 270. Each scenario used seeds 61000–61029, allocated before running. All 450 raw traces passed the production I1–I9 and full-centre conservation audit and drained completely. The archives contain 124,016 patient records and 607,872 completed visit records across scenarios, including matched populations. All 360 planned contrast-day pairs passed the matched-input checks. These are assistant-supported development and experiment checks. Student Stage 7 acceptance is pending.
+The FYP exploratory runs used Stage 5 model revision `8e8c99fdf7c80dafd83dba6888293097041e5d0e`. The Interim Poster uses the results archived at `c2a261f07c9344da8cc0ffbd6ab1ffa0c20d541e`. E3 ran 180 scenario-days and E4 ran 270. Each scenario used seeds 61000–61029, allocated before running. All 450 raw traces passed the production I1–I9 and full-centre conservation audit and drained completely. The archives contain 124,016 patient records and 607,872 completed visit records across scenarios, including matched populations. All 360 planned contrast-day pairs passed the matched-input checks. These are assistant-supported development and experiment checks.
 
 The archive contains the [scenario settings](../experiments/model1_v11/results/scenarios.csv), [450 daily system records](../experiments/model1_v11/results/daily.csv) with input/configuration hashes and audit status, [equal-day summaries](../experiments/model1_v11/results/summary.csv), [paired summaries](../experiments/model1_v11/results/paired_summary.csv) and [360 individual primary differences](../experiments/model1_v11/results/primary_pairs.csv). Each scenario ZIP contains the exact versioned input JSON, patient and visit CSVs and full daily tables for every seed. The generating rules and input provenance are defined in [MODEL_SPEC.md](MODEL_SPEC.md). These are synthetic FCFS scenario estimates with no external calibration.
 
@@ -297,6 +297,12 @@ Reproduce from the repository root with Python 3.12.16, NumPy 2.3.5, SciPy 1.17.
 PYTHONPATH=src OPENBLAS_NUM_THREADS=1 python experiments/model1_v11/run.py --out /tmp/stage6-replay --workers 6
 PYTHONPATH=src OPENBLAS_NUM_THREADS=1 python experiments/model1_v11/summarise.py --out /tmp/stage6-replay
 ```
+
+### Stage 7 student acceptance
+
+On 2026-12-15 the student confirmed completion of independent acceptance. This closes V1.1 development. The counts above describe the archived development and experiment checks. The student confirmation supplies the Stage 7 outcome.
+
+The formal FCFS baseline for Model 2 and Model 3 uses the source and design rules at `8e8c99f` and the scenario definitions, execution scripts and results at `c2a261f`. E3/E4 remain exploratory estimates for the specified synthetic scenarios. External calibration and validation remain open.
 
 ### Precision for a subsequent formal experiment
 

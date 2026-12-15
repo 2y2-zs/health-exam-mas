@@ -1,6 +1,6 @@
 # Gantt chart
 
-Status as of 2026-12-05. Completed milestones reflect the Model 0 student acceptance report and recorded V1.1 development and experiment checks. V1.1 Stage 7 student independent acceptance is pending. Future research windows are planning targets and implementation depends on approval. [Project progress](../PROJECT_PROGRESS.md)
+Status as of 2026-12-05. Completed milestones reflect the Model 0 student acceptance report and recorded V1.1 development and experiment checks. After this schedule snapshot, the student confirmed V1.1 Stage 7 independent acceptance on 2026-12-15. Future research windows are planning targets and implementation depends on approval. [Project progress](../PROJECT_PROGRESS.md)
 
 ```mermaid
 gantt

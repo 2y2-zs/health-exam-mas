@@ -2,7 +2,7 @@
 
 **Multi-Agent Simulation and Comparative Evaluation of Queue Scheduling Policies for Daily Health Examination Centres** — PSP305 Final Year Project. Patient and station agents run on a Python + SimPy discrete-event clock. Queue Scheduling selects the next waiting patient; Routing selects the patient's next examination station.
 
-**Model 1 V1.1 is the Interim Poster version.** Its six-station FCFS baseline uses matched arrival profiles, four patient packages, legal routes and directed travel. Stage 6 completed all 450 exploratory E3/E4 scenario-days, and the archived checks passed. Student independent Stage 7 acceptance is pending. Model 0 Gate 1 passed on 2026-11-30 according to the student's independent report. The 90 V1.0 scenario-days remain available as the frozen historical baseline. [Project progress](PROJECT_PROGRESS.md) · [V1.1 execution record](docs/VERIFICATION.md#stage-6-execution-record) · [V1.0 results](experiments/model1_fcfs/)
+**Model 1 V1.1 is the accepted FCFS experimental baseline for Model 2 and Model 3.** Its six-station FCFS baseline uses matched arrival profiles, four patient packages, legal routes and directed travel. Stage 6 completed all 450 exploratory E3/E4 scenario-days, and the archived checks passed. The student confirmed [independent Stage 7 acceptance](docs/VERIFICATION.md#stage-7-student-acceptance) on 2026-12-15. V1.1 development is complete. Model 0 Gate 1 passed on 2026-11-30 according to the student's independent report. The 90 V1.0 scenario-days remain available as the frozen historical baseline. [Project progress](PROJECT_PROGRESS.md) · [V1.1 execution record](docs/VERIFICATION.md#stage-6-execution-record) · [V1.0 results](experiments/model1_fcfs/)
 
 ## Set up and replay one V1.1 day
 

@@ -110,7 +110,7 @@ Record `sim_time`, domain `phase` or equivalent order marker, `sequence_id`, `pa
 
 For demand planning, approximate station offered load as `ρ_j = λ × Pr(package uses j) × mean_service_j / capacity_j` with consistent time units. For ECG, every package includes the exam, giving 0.875 at 35 patients/hour and 1.125 at 45 patients/hour. These are analytical screening values. `run_model1_fcfs(config, day_inputs)` reuses the six domain phases. The Coordinator visits stations in ascending ID order for service completion, release, queue entry and dispatch. Within each station, dispatch uses the FCFS keys in SH-04.
 
-## Model 1 V1.1 proposed FCFS baseline
+## Model 1 V1.1 accepted FCFS baseline
 
 Stages 1–3 implement patient routes, stochastic inputs and directed travel on the shared FCFS runner. The rules above labelled V11 apply only to this version. SH rules apply where compatible. M1-01 through M1-09, the V1.0 runner and its 90 recorded days remain the historical baseline. E1–E4 and their evidence requirements are defined in [VERIFICATION.md](VERIFICATION.md#model-1-v11-verification-and-experiment-plan).
 

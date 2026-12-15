@@ -24,7 +24,7 @@ Routing determines which station a patient visits next. Queue scheduling determi
 
 ## Performance Verification
 
-The student reported independent Model 0 acceptance on 30 November 2026. The V1.1 E1/E2 development gate passed, including production-path checks against isolated M/M/1 and M/M/2 queues. All 450 Stage 6 scenario-days passed I1–I9 and full-centre conservation checks and drained completely. All 360 planned contrast-day pairs passed input-matching checks. Stage 7 student independent acceptance is pending.
+The student reported independent Model 0 acceptance on 30 November 2026. The V1.1 E1/E2 development gate passed, including production-path checks against isolated M/M/1 and M/M/2 queues. All 450 Stage 6 scenario-days passed I1–I9 and full-centre conservation checks and drained completely. All 360 planned contrast-day pairs passed input-matching checks. The student confirmed independent V1.1 Stage 7 acceptance on 15 December 2026.
 
 For the archived A1 day at 35 patients/hour (seed 61000), 290 of 293 admitted patients had departed by minute 480. The last patient left at minute 483.62 (Figure 2).
 

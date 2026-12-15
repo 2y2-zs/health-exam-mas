@@ -1,6 +1,6 @@
 # Project progress
 
-Updated 2026-12-05. The active branch is `model1/v1.1`. Model 1 V1.1 is the selected Interim Poster version. [Research scope](docs/RESEARCH.md) · [Verification record](docs/VERIFICATION.md).
+Updated 2026-12-15. The accepted baseline branch is `model1/v1.1`. Model 1 V1.1 is the selected Interim Poster version. [Research scope](docs/RESEARCH.md) · [Verification record](docs/VERIFICATION.md).
 
 ## Completed
 
@@ -23,14 +23,17 @@ Updated 2026-12-05. The active branch is `model1/v1.1`. Model 1 V1.1 is the sele
 
 - Model 1 V1.1 Stage 6 used model revision `8e8c99f` and archived 180 E3 and 270 E4 scenario-days at `c2a261f`. All 450 traces passed I1–I9 and full-centre conservation and ran to complete drain. All 360 planned contrast-day pairs passed matched-input checks. The V1.1 Interim Poster uses these exploratory FCFS results. [Execution and archived results](docs/VERIFICATION.md#stage-6-execution-record).
 
+- On 2026-12-15 the student confirmed [Stage 7 independent acceptance](docs/VERIFICATION.md#stage-7-student-acceptance). This closes V1.1 development and establishes its FCFS model as the formal experimental baseline for Model 2 and Model 3.
+
 ## In progress
+
+- Research continues on dynamic multi-agent simulation, Intelligent Scheduling and comprehensive evaluation. The designs for Model 2 and Model 3 remain open and development awaits approval.
 
 - Prepare the Interim Poster using Model 1 V1.1 and present dynamic multi-agent simulation and Intelligent Scheduling as parallel S2 research directions. The official poster/video deadline is **2026-12-16 12:00** (PSP305 2026/27 Module Handbook, p. 4). [Poster materials](poster/README.md) · [Candidate research](docs/RESEARCH.md#candidate-research-for-s2).
 - Write the research context, literature review and methods alongside implementation. The internal goal is a complete Dissertation draft for the supervisor by **2027-02-05**. [Poster Gantt](poster/gantt.md).
 
 ## Not yet completed
 
-- Model 1 V1.1 Stage 7 student independent acceptance. The repository records Stage 6 development and experiment checks.
 - Operating-data calibration and external validation.
 - Selection and implementation of non-FCFS RQ2 policies, formal outcome definitions, matched-input comparison experiments and findings. SPT, LST and SERPT remain candidates.
 - Approval of any new model version, dynamic behavioural mechanism, comprehensive evaluation protocol or optional RQ3 improvement.
